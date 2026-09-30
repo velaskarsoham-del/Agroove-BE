@@ -1,12 +1,16 @@
 require('dotenv').config();
 const app = require('./app');
 const { connectDB, disconnectDB } = require('./config/db');
+const { autoSeedIfEmpty } = require('./seeds/autoSeed');
 
 const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
   // Connect to Database (with fallback in-memory server if local Mongo is unavailable)
   await connectDB();
+
+  // Populate sample demo records if empty
+  await autoSeedIfEmpty();
 
   const server = app.listen(PORT, () => {
     console.log(`=======================================================`);
