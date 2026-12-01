@@ -1,7 +1,7 @@
 import Field from '../models/Field.js';
 import Farm from '../models/Farm.js';
 import Activity from '../models/Activity.js';
-import { successResponse, errorResponse, paginatedResponse } from '../utils/apiResponse.js';
+import { successResponse, errorResponse } from '../utils/apiResponse.js';
 
 /**
  * @desc    Create a new Field (FR-02)

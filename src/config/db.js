@@ -29,7 +29,10 @@ export const connectDB = async () => {
 
     console.log('[Database] Initializing fallback in-memory MongoDB server for development...');
     const { MongoMemoryServer } = await import('mongodb-memory-server');
-    mongodInstance = await MongoMemoryServer.create();
+    mongodInstance = await MongoMemoryServer.create({
+      instance: { launchTimeout: 60000 },
+      binary: { checkMD5: false },
+    });
     const fallbackUri = mongodInstance.getUri();
     const conn = await mongoose.connect(fallbackUri, { autoIndex: true });
     isConnected = true;

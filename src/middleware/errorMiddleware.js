@@ -4,14 +4,14 @@ import { errorResponse } from '../utils/apiResponse.js';
 /**
  * 404 Route Not Found Middleware
  */
-export const notFound = (req, res, next) => {
+export const notFound = (req, res, _next) => {
   return errorResponse(res, 404, `Endpoint not found: [${req.method}] ${req.originalUrl}`);
 };
 
 /**
  * Global Centralized Error Handling Middleware (NFR-03 Security)
  */
-export const errorHandler = (err, req, res, next) => {
+export const errorHandler = (err, req, res, _next) => {
   let statusCode = res.statusCode === 200 ? 500 : res.statusCode;
   let message = err.message || 'Internal Server Error';
   let errors = null;

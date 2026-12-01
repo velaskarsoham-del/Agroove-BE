@@ -10,7 +10,10 @@ describe('Unified Backend Integration Tests (Auth, Farms, Fields, Activities, Ad
   let mongod;
 
   before(async () => {
-    mongod = await MongoMemoryServer.create();
+    mongod = await MongoMemoryServer.create({
+      instance: { launchTimeout: 60000 },
+      binary: { checkMD5: false },
+    });
     await mongoose.connect(mongod.getUri());
     await autoSeedIfEmpty();
   });
