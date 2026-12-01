@@ -1,42 +1,57 @@
-require('dotenv').config();
-const app = require('./app');
-const { connectDB, disconnectDB } = require('./config/db');
-const { autoSeedIfEmpty } = require('./seeds/autoSeed');
+import app from './app.js';
+import { env } from './config/env.js';
+import { connectDB, closeDB } from './config/db.js';
+import { autoSeedIfEmpty } from './seeds/autoSeed.js';
 
-const PORT = process.env.PORT || 5000;
+let server;
 
-const startServer = async () => {
-  // Connect to Database (with fallback in-memory server if local Mongo is unavailable)
-  await connectDB();
-
-  // Populate sample demo records if empty
-  await autoSeedIfEmpty();
-
-  const server = app.listen(PORT, () => {
-    console.log(`=======================================================`);
-    console.log(`🌱 Agrove Backend API running in ${process.env.NODE_ENV || 'development'} mode`);
-    console.log(`🚀 Server listening on http://localhost:${PORT}`);
-    console.log(`📋 Health Check: http://localhost:${PORT}/api/health`);
-    console.log(`=======================================================`);
-  });
-
-  // Handle unhandled promise rejections
-  process.on('unhandledRejection', (err) => {
-    console.error(`[UnhandledRejection] ${err.message}`);
-    server.close(() => process.exit(1));
-  });
-
-  // Handle termination signals gracefully
-  const shutdown = async () => {
-    console.log('\n[Shutdown] Shutting down server gracefully...');
+// Graceful shutdown handler
+const gracefulShutdown = async (signal) => {
+  console.log(`\n[Server] Received ${signal}. Commencing graceful shutdown...`);
+  if (server) {
     server.close(async () => {
-      await disconnectDB();
+      console.log('[Server] HTTP server closed.');
+      await closeDB();
+      console.log('[Server] Process exiting cleanly.');
       process.exit(0);
     });
-  };
+  } else {
+    await closeDB();
+    process.exit(0);
+  }
+};
 
-  process.on('SIGINT', shutdown);
-  process.on('SIGTERM', shutdown);
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('[Unhandled Rejection at Promise]', promise, 'reason:', reason);
+});
+
+process.on('uncaughtException', (err) => {
+  console.error('[Uncaught Exception]', err);
+  process.exit(1);
+});
+
+// Start Server
+const startServer = async () => {
+  try {
+    await connectDB();
+    if (env.NODE_ENV !== 'test') {
+      await autoSeedIfEmpty();
+    }
+    server = app.listen(env.PORT, () => {
+      console.log('====================================================');
+      console.log(`🌾 Agrove Backend Server running on port ${env.PORT}`);
+      console.log(`📡 Environment: ${env.NODE_ENV}`);
+      console.log(`🔗 Base URL: http://localhost:${env.PORT}${env.API_PREFIX}`);
+      console.log(`📋 Health Check: http://localhost:${env.PORT}/health`);
+      console.log('====================================================');
+    });
+  } catch (err) {
+    console.error(`[Fatal Error] Could not start server: ${err.message}`);
+    process.exit(1);
+  }
 };
 
 startServer();

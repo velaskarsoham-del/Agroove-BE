@@ -1,50 +1,96 @@
-const express = require('express');
-const cors = require('cors');
-const morgan = require('morgan');
-const errorHandler = require('./middleware/errorHandler');
+import express from 'express';
+import helmet from 'helmet';
+import cors from 'cors';
+import morgan from 'morgan';
 
-// Route imports
-const authRoutes = require('./routes/authRoutes');
-const fieldRoutes = require('./routes/fieldRoutes');
-const activityRoutes = require('./routes/activityRoutes');
-const advisoryRoutes = require('./routes/advisoryRoutes');
+import { env } from './config/env.js';
+import { generalLimiter } from './middleware/rateLimiter.js';
+import { notFound, errorHandler } from './middleware/errorMiddleware.js';
+
+import authRoutes from './routes/authRoutes.js';
+import farmRoutes from './routes/farmRoutes.js';
+import fieldRoutes from './routes/fieldRoutes.js';
+import activityRoutes from './routes/activityRoutes.js';
+import advisoryRoutes from './routes/advisoryRoutes.js';
 
 const app = express();
 
-// Core middlewares
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-app.use(cors());
+// Security Headers (NFR-03 Security)
+app.use(helmet());
 
-// HTTP Request Logger in development
-if (process.env.NODE_ENV !== 'test') {
-  app.use(morgan('dev'));
+// CORS Configuration
+const corsOptions = {
+  origin: (origin, callback) => {
+    if (!origin || env.NODE_ENV !== 'production' || env.CLIENT_ORIGIN.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error('Cross-Origin Request Blocked by CORS policy'));
+    }
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+};
+app.use(cors(corsOptions));
+
+// HTTP Request Logger
+if (env.NODE_ENV !== 'test') {
+  app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 }
 
-// Health Check API
-app.get('/api/health', (req, res) => {
+// Body parsers with size limit (protecting against payload flooding)
+app.use(express.json({ limit: '10kb' }));
+app.use(express.urlencoded({ extended: true, limit: '10kb' }));
+
+// Apply general rate limiting
+app.use(generalLimiter);
+
+// Health check endpoint
+app.get('/health', (req, res) => {
   res.status(200).json({
-    status: 'online',
+    status: 'healthy',
     timestamp: new Date().toISOString(),
-    service: 'Agrove Farm Management & Advisory API'
+    uptime: process.uptime(),
+    service: 'Agrove Backend API',
+    role: 'Role 1 - Auth & Core Data',
   });
 });
 
-// API Routes Mount
-app.use('/api/auth', authRoutes);
-app.use('/api/fields', fieldRoutes);
-app.use('/api/activities', activityRoutes);
-app.use('/api/advisories', advisoryRoutes);
-
-// 404 Route Catch-All
-app.use('*', (req, res) => {
-  res.status(404).json({
-    success: false,
-    message: `API Route ${req.originalUrl} not found`
+app.get(`${env.API_PREFIX}/health`, (req, res) => {
+  res.status(200).json({
+    status: 'healthy',
+    version: 'v1',
+    timestamp: new Date().toISOString(),
   });
 });
 
-// Centralized Error Handling Middleware
+// API Routes
+app.use(`${env.API_PREFIX}/auth`, authRoutes);
+app.use(`${env.API_PREFIX}/farms`, farmRoutes);
+app.use(`${env.API_PREFIX}/fields`, fieldRoutes);
+app.use(`${env.API_PREFIX}/activities`, activityRoutes);
+app.use(`${env.API_PREFIX}/advisories`, advisoryRoutes);
+app.use(`${env.API_PREFIX}/advisory`, advisoryRoutes);
+
+// Root route
+app.get('/', (req, res) => {
+  res.status(200).json({
+    message: 'Welcome to Agrove Digital Farm Management Portal API',
+    docs: `${env.API_PREFIX}/docs`,
+    endpoints: {
+      auth: `${env.API_PREFIX}/auth`,
+      farms: `${env.API_PREFIX}/farms`,
+      fields: `${env.API_PREFIX}/fields`,
+      activities: `${env.API_PREFIX}/activities`,
+      advisories: `${env.API_PREFIX}/advisories`,
+    },
+  });
+});
+
+// 404 Handler
+app.use(notFound);
+
+// Centralized Error Handler (NFR-03)
 app.use(errorHandler);
 
-module.exports = app;
+export default app;

@@ -1,68 +1,32 @@
-const express = require('express');
-const router = express.Router();
-const {
+import express from 'express';
+import {
   getAdvisories,
   getContextualAdvisory,
   getAdvisoryById,
   createAdvisory,
   updateAdvisory,
   deleteAdvisory,
-  getAdvisoryMetrics
-} = require('../controllers/advisoryController');
-const { protect, authorize } = require('../middleware/auth');
-const { validate } = require('../middleware/validate');
-const {
-  createAdvisoryValidation,
-  updateAdvisoryValidation,
-  advisoryQueryValidation
-} = require('../validations/advisoryValidation');
+  getAdvisoryMetrics,
+} from '../controllers/advisoryController.js';
+import { protect } from '../middleware/authMiddleware.js';
+import { authorize } from '../middleware/roleMiddleware.js';
+import {
+  validateCreateAdvisory,
+  validateUpdateAdvisory,
+  validateAdvisoryQuery,
+} from '../validations/advisoryValidation.js';
 
-// ==========================================
-// FARMER & PUBLIC ADVISORY DISCOVERY (FR-04)
-// ==========================================
+const router = express.Router();
 
-// Browse and filter advisory guides
-router.get('/', advisoryQueryValidation, validate, getAdvisories);
+// Admin / Advisor advisory management (placed before /:id to avoid route shadowing)
+router.get('/admin/metrics', protect, authorize('admin', 'advisor'), getAdvisoryMetrics);
+router.post('/admin', protect, authorize('admin', 'advisor'), validateCreateAdvisory, createAdvisory);
+router.put('/admin/:id', protect, authorize('admin', 'advisor'), validateUpdateAdvisory, updateAdvisory);
+router.delete('/admin/:id', protect, authorize('admin'), deleteAdvisory);
 
-// Tailored recommendations by field's crop and soil type (AC-04)
+// Farmer & public advisory discovery (FR-04)
+router.get('/', validateAdvisoryQuery, getAdvisories);
 router.get('/contextual/:fieldId', protect, getContextualAdvisory);
-
-// Read single advisory article
 router.get('/:id', getAdvisoryById);
 
-// ==========================================
-// ADMIN PANEL ADVISORY MANAGEMENT (FR-05)
-// ==========================================
-
-// Metric dashboard for advisory articles
-router.get('/admin/metrics', protect, authorize('admin'), getAdvisoryMetrics);
-
-// Create advisory guidance
-router.post(
-  '/admin',
-  protect,
-  authorize('admin'),
-  createAdvisoryValidation,
-  validate,
-  createAdvisory
-);
-
-// Update advisory guidance
-router.put(
-  '/admin/:id',
-  protect,
-  authorize('admin'),
-  updateAdvisoryValidation,
-  validate,
-  updateAdvisory
-);
-
-// Delete advisory guidance
-router.delete(
-  '/admin/:id',
-  protect,
-  authorize('admin'),
-  deleteAdvisory
-);
-
-module.exports = router;
+export default router;

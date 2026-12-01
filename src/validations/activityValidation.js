@@ -1,11 +1,18 @@
-const { body, param, query } = require('express-validator');
+import { body, param, query } from 'express-validator';
+import { validate } from './validate.js';
 
 const validActivityTypes = ['sowing', 'irrigation', 'pesticide', 'fertiliser', 'harvest'];
 
-exports.createActivityValidation = [
+export const validateCreateActivity = validate([
   param('fieldId')
+    .optional()
     .isMongoId()
     .withMessage('A valid MongoDB fieldId must be provided in URL parameters'),
+
+  body('fieldId')
+    .optional()
+    .isMongoId()
+    .withMessage('A valid MongoDB fieldId must be provided'),
 
   body('activityType')
     .trim()
@@ -26,7 +33,6 @@ exports.createActivityValidation = [
     .isLength({ max: 1000 })
     .withMessage('notes cannot exceed 1000 characters'),
 
-  // Detailed validations
   body('details.seedQuantityKg')
     .optional()
     .isFloat({ min: 0 })
@@ -50,10 +56,10 @@ exports.createActivityValidation = [
   body('details.yieldQuantity')
     .optional()
     .isFloat({ min: 0 })
-    .withMessage('yieldQuantity must be a non-negative number')
-];
+    .withMessage('yieldQuantity must be a non-negative number'),
+]);
 
-exports.updateActivityValidation = [
+export const validateUpdateActivity = validate([
   param('id')
     .isMongoId()
     .withMessage('A valid Activity ID must be provided'),
@@ -79,10 +85,16 @@ exports.updateActivityValidation = [
   body('details.yieldQuantity')
     .optional()
     .isFloat({ min: 0 })
-    .withMessage('yieldQuantity must be a non-negative number')
-];
+    .withMessage('yieldQuantity must be a non-negative number'),
+]);
 
-exports.activityFilterValidation = [
+export const validateActivityId = validate([
+  param('id')
+    .isMongoId()
+    .withMessage('A valid Activity ID must be provided'),
+]);
+
+export const validateActivityFilter = validate([
   query('type')
     .optional()
     .isIn(validActivityTypes)
@@ -96,5 +108,5 @@ exports.activityFilterValidation = [
   query('endDate')
     .optional()
     .isISO8601()
-    .withMessage('endDate must be a valid ISO 8601 date')
-];
+    .withMessage('endDate must be a valid ISO 8601 date'),
+]);

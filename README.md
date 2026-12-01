@@ -1,157 +1,156 @@
-# Agrove Backend API — Farm Management & Advisory Portal
+# 🌾 Agrove — Backend Service: Auth & Core Data
 
-Backend REST API for **Agrove: Digital Farm Management & Advisory Portal** (Project Code: `AGR-UC-26-017`).
-
-Built with **Node.js, Express, MongoDB, and Mongoose**, fulfilling:
-- **FR-01**: Farmer/Admin Authentication & Profile Management
-- **FR-02 (AC-01)**: Farm and Field Registration
-- **FR-03 (AC-02, AC-03)**: Activity Logging CRUD (Sowing, Irrigation, Pesticide, Fertiliser, Harvest)
-- **FR-04 (AC-04)**: Curated Advisory Guidance (tagged per crop and soil type) with Contextual Matching Engine
-- **FR-05**: Admin Panel Content Management Endpoints
-- **FR-07**: Seasonal Activity Timeline
-- **FR-08**: Yield Summaries & Analytics
-- **FR-09 (AC-06)**: CSV Export of Field Records and Activity Logs
-
----
-
-## 📁 Architecture & Directory Layout
-
-```
-backend/
-├── src/
-│   ├── app.js                      # Express configuration & global error handlers
-│   ├── server.js                   # Server entry point & DB startup
-│   ├── config/
-│   │   └── db.js                   # Resilient MongoDB connector (with in-memory fallback)
-│   ├── models/
-│   │   ├── User.js                 # Farmer and Admin accounts with JWT & bcrypt
-│   │   ├── Field.js                # Registered fields (FR-02: area, crop, soil)
-│   │   ├── Activity.js             # Crop activities with date, notes & metrics (FR-03)
-│   │   └── Advisory.js             # Advisory content tagged by crop/soil & images (FR-04/05)
-│   ├── middleware/
-│   │   ├── auth.js                 # JWT verification & Role-Based Access Control (RBAC)
-│   │   ├── fieldOwnership.js       # Field-level permission enforcement
-│   │   ├── validate.js             # Express-validator result parser
-│   │   └── errorHandler.js         # Centralized HTTP error handler
-│   ├── validations/
-│   │   ├── activityValidation.js   # Input validation schemas for activities
-│   │   └── advisoryValidation.js   # Input validation schemas for advisories
-│   ├── controllers/
-│   │   ├── authController.js       # Register, login, get current profile
-│   │   ├── fieldController.js      # Field CRUD operations
-│   │   ├── activityController.js   # Activity CRUD, timeline, yield summaries, CSV export
-│   │   └── advisoryController.js   # Advisory discovery, contextual engine & admin APIs
-│   ├── routes/
-│   │   ├── authRoutes.js           # /api/auth
-│   │   ├── fieldRoutes.js          # /api/fields & nested /api/fields/:fieldId/activities
-│   │   ├── activityRoutes.js       # /api/activities
-│   │   └── advisoryRoutes.js       # /api/advisories
-│   └── seeds/
-│       └── seed.js                 # Curated realistic agronomic guidance & demo dataset
-├── scripts/
-│   └── test-api.js                 # Automated end-to-end verification test suite
-├── .env.example
-├── .env
-├── package.json
-└── README.md
-```
+> **Role:** Role 1 — Backend Lead: Auth & Core Data  
+> **Requirements Covered:** `FR-01`, `FR-02`, `NFR-02`, `NFR-03`  
+> **Technology Stack:** Node.js (ESM), Express 4, MongoDB (Mongoose 8), JWT, BcryptJS, Helmet, Express-Validator, Node Native Test Runner  
 
 ---
 
 ## 🚀 Quick Start Guide
 
-### 1. Prerequisites
-- **Node.js**: v18+ (tested on Node v24)
-- **MongoDB**: Local MongoDB instance or MongoDB Atlas URI (Note: If no database is detected, the server automatically initializes an in-memory database for seamless zero-config local development).
-
-### 2. Environment Configuration
-Copy `.env.example` to `.env`:
+### 1. Installation
+Navigate into the `backend` folder and install dependencies:
 ```bash
-cp .env.example .env
-```
-Default parameters in `.env`:
-```env
-PORT=5000
-NODE_ENV=development
-MONGODB_URI=mongodb://127.0.0.1:27017/agrove
-JWT_SECRET=agrove_super_secret_jwt_key_2026_secure_farm_portal
-JWT_EXPIRE=30d
-```
-
-### 3. Installation
-```bash
+cd backend
 npm install
 ```
 
-### 4. Seed Demo Data
-Pre-populates sample farmer, admin, fields, activity records, and realistic agronomic advisory guides:
+### 2. Environment Configuration (NFR-03 Compliance)
+Copy `.env.example` to create your local `.env`:
+```bash
+cp .env.example .env
+```
+Ensure your `.env` contains your MongoDB connection string (e.g. MongoDB Atlas or local `mongodb://127.0.0.1:27017/agrove_db`).
+> ⚠️ **Note:** `.env` is ignored by `.gitignore` and must **never** be committed to Git.
+
+### 3. Run Development Server
+```bash
+npm run dev
+```
+The server will boot on port `5000` (or `PORT` specified in `.env`):
+- Health check: `http://localhost:5000/health`
+- Base API: `http://localhost:5000/api/v1`
+
+### 4. Run Test Suite
+Execute the 17 automated unit and integration tests:
+```bash
+npm test
+```
+
+### 5. Seed Demo Data (Optional for Team Testing)
+Seeds demo users (Farmer, Advisor, Admin), a demo farm, and 5 demo fields:
 ```bash
 npm run seed
 ```
 
-**Demo Credentials:**
-- **Farmer**: `farmer@agrove.io` / `farmer123`
-- **Admin**: `admin@agrove.io` / `admin123`
-
-### 5. Run Development Server
+### 6. Run Scalability Query Benchmark (NFR-02)
+Verify database indexes and execution plans:
 ```bash
-npm run dev
-# or
-npm start
+npm run benchmark
 ```
-Server starts on `http://localhost:5000`.
 
-### 6. Run Automated Test Suite
-```bash
-npm run test:api
+---
+
+## 📁 Project Architecture
+
 ```
-Executes all 16 end-to-end assertions verifying FR-01 through FR-09 and AC-01 through AC-06.
+backend/
+├── docs/
+│   ├── SHARED_SCHEMAS.md     # Week 1 Mongo schemas shared with team
+│   └── API_DOCUMENTATION.md  # Comprehensive REST API reference & examples
+├── src/
+│   ├── config/
+│   │   ├── db.js             # Mongoose connection with retry & error hooks
+│   │   └── env.js            # Environment validation & default fallbacks
+│   ├── controllers/
+│   │   ├── authController.js # Signup, login, profile, password change
+│   │   ├── farmController.js # Farm CRUD operations
+│   │   └── fieldController.js# Field CRUD, filtering, pagination (FR-02)
+│   ├── middleware/
+│   │   ├── authMiddleware.js # JWT validation & user attachment
+│   │   ├── roleMiddleware.js # Role-based access control (RBAC) & ownership
+│   │   ├── rateLimiter.js    # Rate limiting for DDoS and brute-force (NFR-03)
+│   │   └── errorMiddleware.js# Central error handler & 404 router
+│   ├── models/
+│   │   ├── User.js           # User schema (roles, bcrypt pre-save, indexes)
+│   │   ├── Farm.js           # Farm schema
+│   │   └── Field.js          # Field schema (area in ha, crop, soil, indexes)
+│   ├── routes/
+│   │   ├── authRoutes.js     # /api/v1/auth
+│   │   ├── farmRoutes.js     # /api/v1/farms
+│   │   └── fieldRoutes.js    # /api/v1/fields
+│   ├── scripts/
+│   │   ├── seedData.js       # Database seeder for demo data
+│   │   └── benchmarkQuery.js # NFR-02 query execution & indexing verification
+│   ├── utils/
+│   │   ├── apiResponse.js    # Standardized JSON response envelope
+│   │   └── jwt.js            # JWT sign & verify helpers
+│   ├── validations/
+│   │   ├── authValidation.js # Input validation rules for auth
+│   │   ├── farmValidation.js # Input validation rules for farms
+│   │   ├── fieldValidation.js# Input validation rules for fields
+│   │   └── validate.js       # express-validator middleware runner
+│   ├── app.js                # Express app configuration & middleware
+│   └── server.js             # Server bootstrap & graceful shutdown
+├── tests/
+│   ├── api.test.js           # API route & security header tests
+│   ├── auth.test.js          # Bcrypt, JWT, and RBAC middleware tests
+│   └── field.test.js         # Domain rules, validation, and soil types
+├── .env.example              # Public template for environment variables
+├── package.json              # Backend dependencies & npm scripts
+└── README.md                 # This documentation file
+```
 
 ---
 
-## 📡 REST API Reference
+## 🎯 Verification Against Assigned Requirements
 
-### 🔐 Authentication (`/api/auth`)
-| Method | Endpoint | Access | Description |
-|---|---|---|---|
-| `POST` | `/api/auth/register` | Public | Register farmer or admin |
-| `POST` | `/api/auth/login` | Public | Login with email and password |
-| `GET` | `/api/auth/me` | Bearer Token | Fetch current user profile |
+### 1. Schemas for User, Farm, Field (Shared with team in Week 1)
+- **User**: Name, email (unique), password (bcrypt salt rounds 12, `select: false`), role (`farmer`, `advisor`, `admin`), phone, preferences.
+- **Farm**: Name, owner (User ref), location (coordinates, address), totalArea, climateZone.
+- **Field**: Name, farm (Farm ref), owner (User ref), area in hectares (min 0.01), mainCrop, soilType (validated agricultural categories), status, irrigationType, boundaries.
+- Full shared specification document created at `docs/SHARED_SCHEMAS.md`.
 
----
+### 2. Scaffold Express App & DB Connection
+- Modular Express 4 application with security headers (`helmet`), CORS, rate limiting, and request body size constraints.
+- Resilient Mongoose connection with reconnection events, connection pooling options, and graceful shutdown handlers (`SIGINT`/`SIGTERM`).
 
-### 🌾 Fields (`/api/fields`) — FR-02, AC-01
-| Method | Endpoint | Access | Description |
-|---|---|---|---|
-| `POST` | `/api/fields` | Farmer | Register field (`name`, `areaHectares`, `mainCrop`, `soilType`) |
-| `GET` | `/api/fields` | Farmer | List all fields owned by farmer |
-| `GET` | `/api/fields/:id` | Owner / Admin | Retrieve field details and activity count |
-| `PUT` | `/api/fields/:id` | Owner / Admin | Update field details |
-| `DELETE` | `/api/fields/:id` | Owner / Admin | Delete field and cascade delete linked activities |
+### 3. Signup / Login / Profile APIs (FR-01)
+- `POST /api/v1/auth/signup`: Validates input, hashes password, generates JWT.
+- `POST /api/v1/auth/login`: Authenticates credentials with bcrypt compare, generates JWT.
+- `GET /api/v1/auth/me`: Fetches profile of current user.
+- `PUT /api/v1/auth/me`: Updates profile details.
+- `PUT /api/v1/auth/change-password`: Verifies existing password and updates to new password.
+- `POST /api/v1/auth/logout`: Invalidates session.
 
----
+### 4. Role-Based Authorization Middleware
+- `protect`: Extracts and verifies JWT from Bearer header, validates user exists and is active.
+- `authorize(...roles)`: Restricts endpoints to specific roles (`farmer`, `advisor`, `admin`).
+- `verifyOwnershipOrAdmin`: Ensures users can only view or modify their own farms and fields unless they are administrators.
 
-### 🚜 Activity Logging (`/api/fields/:fieldId/activities` & `/api/activities`) — FR-03, AC-02, AC-03
-| Method | Endpoint | Access | Description |
-|---|---|---|---|
-| `POST` | `/api/fields/:fieldId/activities` | Field Owner | Create activity (`sowing`, `irrigation`, `pesticide`, `fertiliser`, `harvest`) with date, notes & metrics |
-| `GET` | `/api/fields/:fieldId/activities` | Field Owner | Get activities for a field (supports `?type=`, `?startDate=`, `?endDate=`) |
-| `GET` | `/api/activities/:id` | Owner | Get single activity details |
-| `PUT` | `/api/activities/:id` | Owner | Edit activity entry (AC-03) |
-| `DELETE` | `/api/activities/:id` | Owner | Delete activity entry (AC-03) |
-| `GET` | `/api/activities/timeline` | Farmer | Seasonal activity timeline across all owned fields (FR-07) |
-| `GET` | `/api/activities/yield-summary` | Farmer | Aggregated crop yield summaries (FR-08) |
-| `GET` | `/api/activities/export/csv` | Farmer | Export field records and activity logs in CSV format (FR-09, AC-06) |
+### 5. Field CRUD APIs (FR-02)
+- `POST /api/v1/fields`: Registers field with name, area in hectares, main crop, soil type, and farm link.
+- `GET /api/v1/fields`: Retrieves fields with pagination, filtering by farm, crop, soil type, and search query.
+- `GET /api/v1/fields/:id`: Fetches single field details.
+- `PUT /api/v1/fields/:id`: Updates field attributes with ownership protection.
+- `DELETE /api/v1/fields/:id`: Deletes field with ownership protection.
+- `GET /api/v1/fields/farm/:farmId`: Returns all fields belonging to a specific farm.
 
----
+### 6. Credentials Protection (NFR-03)
+- `.gitignore` strictly excludes `.env`, `backend/.env`, and any secrets files.
+- `.env.example` provides non-sensitive template documentation.
+- Database credentials and JWT secrets are only loaded from `process.env`.
+- Passwords are encrypted with `bcryptjs` (salt 12) and excluded from queries by default (`select: false`).
+- Production error handler conceals internal database errors and stack traces.
+- Brute-force rate limiting applied to authentication endpoints (`authLimiter`).
 
-### 📖 Advisory Guidance (`/api/advisories`) — FR-04, FR-05, AC-04
-| Method | Endpoint | Access | Description |
-|---|---|---|---|
-| `GET` | `/api/advisories` | Public / Farmer | Browse advisory guides with filters (`?crop=`, `?soil=`, `?category=`, `?search=`) |
-| `GET` | `/api/advisories/contextual/:fieldId` | Field Owner | **AC-04 Core**: Returns guidance dynamically tailored to field's `mainCrop` & `soilType` |
-| `GET` | `/api/advisories/:id` | Public / Farmer | Get full advisory article (with images and agronomic guide) |
-| `GET` | `/api/advisories/admin/metrics` | Admin | Metrics breakdown by category and severity |
-| `POST` | `/api/advisories/admin` | Admin | Create new advisory guide with crop/soil tags & images (FR-05) |
-| `PUT` | `/api/advisories/admin/:id` | Admin | Update advisory content from admin panel (FR-05) |
-| `DELETE` | `/api/advisories/admin/:id` | Admin | Delete advisory guidance (FR-05) |
+### 7. Scalability Checks (NFR-02)
+- Strategic MongoDB indexing:
+  - `{ email: 1 }` (Unique B-tree index on User)
+  - `{ farm: 1, name: 1 }` (Unique compound index on Field)
+  - `{ owner: 1, createdAt: -1 }` (Pre-sorted dashboard queries)
+  - `{ farm: 1, mainCrop: 1 }` (Advisory and crop filtering)
+  - Text index on `{ name: "text", mainCrop: "text" }`
+- `.lean()` applied to read queries for zero-overhead JSON serialization.
+- Verified query execution plans with `npm run benchmark`.
+

@@ -1,65 +1,111 @@
-const User = require('../models/User');
-const Field = require('../models/Field');
-const Activity = require('../models/Activity');
-const Advisory = require('../models/Advisory');
+import User from '../models/User.js';
+import Farm from '../models/Farm.js';
+import Field from '../models/Field.js';
+import Activity from '../models/Activity.js';
+import Advisory from '../models/Advisory.js';
 
-const autoSeedIfEmpty = async () => {
+export const autoSeedIfEmpty = async () => {
   try {
     const userCount = await User.countDocuments();
     if (userCount > 0) {
-      return; // Already populated
+      return;
     }
 
-    console.log('[AutoSeed] Database is empty. Populating demo farmer, admin, fields, activities & advisories...');
+    console.log('[AutoSeed] Database is empty. Populating demo users, farm, fields, activities & advisories...');
 
-    // 1. Create Users
+    // 1. Create Demo Users
     const farmer = await User.create({
       name: 'Ramesh Patel',
-      email: 'farmer@agrove.io',
-      password: 'farmer123',
+      email: 'ramesh.farmer@agrove.org',
+      password: 'Password123!',
       role: 'farmer',
-      farmName: 'Green Valley Organic Farms',
-      location: 'Ludhiana, Punjab'
+      phone: '+91 98765 43210',
+      preferences: { language: 'en', unitSystem: 'metric' },
+    });
+
+    const advisor = await User.create({
+      name: 'Dr. Sunita Sharma',
+      email: 'sunita.advisor@agrove.org',
+      password: 'Password123!',
+      role: 'advisor',
+      phone: '+91 98765 43211',
+      preferences: { language: 'en', unitSystem: 'metric' },
     });
 
     const admin = await User.create({
-      name: 'Dr. Anita Sharma (Senior Agronomist)',
-      email: 'admin@agrove.io',
-      password: 'admin123',
+      name: 'Agrove Administrator',
+      email: 'admin@agrove.org',
+      password: 'AdminPassword123!',
       role: 'admin',
-      farmName: 'Agrove Research Institute',
-      location: 'New Delhi, India'
+      phone: '+91 98765 43212',
+      preferences: { language: 'en', unitSystem: 'metric' },
     });
 
-    // 2. Create Fields
-    const fieldWheat = await Field.create({
-      name: 'North Acre Plot A',
-      areaHectares: 3.5,
-      mainCrop: 'Wheat',
-      soilType: 'Loamy',
-      userId: farmer._id,
-      locationDescription: 'Sector 4, Upper Canal Terrace'
+    // 2. Create Demo Farm
+    const farm = await Farm.create({
+      name: 'Green Horizon Valley Farm',
+      owner: farmer._id,
+      location: {
+        address: 'Plot 44, Agricultural Corridor',
+        city: 'Nashik',
+        state: 'Maharashtra',
+        country: 'India',
+        coordinates: { lat: 19.9975, lng: 73.7898 },
+      },
+      totalArea: 45.5,
+      climateZone: 'Semi-Arid Subtropical',
+      description: 'Mixed cropping farm specializing in cereals, pulses, and cash crops.',
     });
 
-    const fieldRice = await Field.create({
-      name: 'East Basin Lowlands',
-      areaHectares: 5.2,
-      mainCrop: 'Rice',
-      soilType: 'Clay',
-      userId: farmer._id,
-      locationDescription: 'Basin Plot adjacent to secondary irrigation canal'
-    });
+    // 3. Create Demo Fields
+    const [fieldWheat, fieldRice, fieldSoybean, fieldTomato] = await Field.insertMany([
+      {
+        name: 'North Acre Plot 1',
+        farm: farm._id,
+        owner: farmer._id,
+        area: 12.5,
+        mainCrop: 'Wheat',
+        soilType: 'Loamy',
+        status: 'active',
+        irrigationType: 'Sprinkler',
+        notes: 'Sown with HD-2967 wheat variety. High organic matter content.',
+      },
+      {
+        name: 'South Acre Plot 2',
+        farm: farm._id,
+        owner: farmer._id,
+        area: 8.0,
+        mainCrop: 'Rice',
+        soilType: 'Clay',
+        status: 'active',
+        irrigationType: 'Flood',
+        notes: 'Basmati paddy plot. Good water retention capacity.',
+      },
+      {
+        name: 'East Ridge Plot 3',
+        farm: farm._id,
+        owner: farmer._id,
+        area: 15.2,
+        mainCrop: 'Soybean',
+        soilType: 'Black Soil',
+        status: 'active',
+        irrigationType: 'Drip',
+        notes: 'Intercropped with pigeon pea in alternate rows.',
+      },
+      {
+        name: 'West Nursery Plot 4',
+        farm: farm._id,
+        owner: farmer._id,
+        area: 5.8,
+        mainCrop: 'Tomato',
+        soilType: 'Alluvial Soil',
+        status: 'preparing',
+        irrigationType: 'Drip',
+        notes: 'Polyhouse drip installation in progress for hybrid tomatoes.',
+      },
+    ]);
 
-    const fieldCorn = await Field.create({
-      name: 'Sunny Valley Block',
-      areaHectares: 2.8,
-      mainCrop: 'Corn',
-      soilType: 'Sandy',
-      userId: farmer._id,
-      locationDescription: 'Southern hillside exposure'
-    });
-
-    // 3. Create Sample Activities
+    // 4. Create Demo Activities
     await Activity.create([
       {
         fieldId: fieldWheat._id,
@@ -67,15 +113,15 @@ const autoSeedIfEmpty = async () => {
         activityType: 'sowing',
         date: new Date('2026-09-01T08:30:00Z'),
         notes: 'Line sowing performed with seed drill after single deep harrowing.',
-        details: { seedVariety: 'HD-2967 High Yield', seedQuantityKg: 140 }
+        details: { seedVariety: 'HD-2967 High Yield', seedQuantityKg: 140 },
       },
       {
         fieldId: fieldWheat._id,
         userId: farmer._id,
         activityType: 'irrigation',
         date: new Date('2026-09-08T06:00:00Z'),
-        notes: 'First crown root initiation stage (CRI) drip irrigation completed.',
-        details: { irrigationMethod: 'drip', durationMinutes: 240, waterVolumeLiters: 48000 }
+        notes: 'First crown root initiation stage (CRI) sprinkler irrigation completed.',
+        details: { irrigationMethod: 'sprinkler', durationMinutes: 240, waterVolumeLiters: 48000 },
       },
       {
         fieldId: fieldWheat._id,
@@ -83,15 +129,7 @@ const autoSeedIfEmpty = async () => {
         activityType: 'fertiliser',
         date: new Date('2026-09-15T09:15:00Z'),
         notes: 'Top dressing with Urea split dose prior to rain forecast.',
-        details: { fertiliserName: 'Urea', npkRatio: '46-0-0', fertiliserQuantity: 180, fertiliserQuantityUnit: 'kg' }
-      },
-      {
-        fieldId: fieldWheat._id,
-        userId: farmer._id,
-        activityType: 'pesticide',
-        date: new Date('2026-09-22T16:30:00Z'),
-        notes: 'Preventive bio-pesticide spray against early aphid pressure.',
-        details: { pesticideName: 'Neem Extract 1500ppm', targetPest: 'Wheat Aphid', pesticideDosage: 2.5, pesticideDosageUnit: 'liters/ha' }
+        details: { fertiliserName: 'Urea', npkRatio: '46-0-0', fertiliserQuantity: 180, fertiliserQuantityUnit: 'kg' },
       },
       {
         fieldId: fieldWheat._id,
@@ -99,7 +137,7 @@ const autoSeedIfEmpty = async () => {
         activityType: 'harvest',
         date: new Date('2026-09-28T14:00:00Z'),
         notes: 'Combine harvested under clear sky; grain moisture tested at 11.5%.',
-        details: { yieldQuantity: 16800, yieldUnit: 'kg', qualityGrade: 'Grade A' }
+        details: { yieldQuantity: 42500, yieldUnit: 'kg', qualityGrade: 'Grade A' },
       },
       {
         fieldId: fieldRice._id,
@@ -107,23 +145,7 @@ const autoSeedIfEmpty = async () => {
         activityType: 'sowing',
         date: new Date('2026-08-20T07:00:00Z'),
         notes: 'Puddled field transplanting of 24-day nursery seedlings.',
-        details: { seedVariety: 'Pusa Basmati 1121', seedQuantityKg: 110 }
-      },
-      {
-        fieldId: fieldRice._id,
-        userId: farmer._id,
-        activityType: 'irrigation',
-        date: new Date('2026-08-28T05:30:00Z'),
-        notes: 'Standing water level maintained at 5 cm throughout early tillering.',
-        details: { irrigationMethod: 'flood', durationMinutes: 360, waterVolumeLiters: 95000 }
-      },
-      {
-        fieldId: fieldRice._id,
-        userId: farmer._id,
-        activityType: 'fertiliser',
-        date: new Date('2026-09-05T10:00:00Z'),
-        notes: 'Basal application of DAP and Potash thoroughly incorporated into clay.',
-        details: { fertiliserName: 'DAP + MOP', npkRatio: '18-46-0 + 0-0-60', fertiliserQuantity: 250, fertiliserQuantityUnit: 'kg' }
+        details: { seedVariety: 'Pusa Basmati 1121', seedQuantityKg: 110 },
       },
       {
         fieldId: fieldRice._id,
@@ -131,66 +153,92 @@ const autoSeedIfEmpty = async () => {
         activityType: 'harvest',
         date: new Date('2026-09-29T11:00:00Z'),
         notes: 'Hand harvested panicles at peak golden ripeness.',
-        details: { yieldQuantity: 24500, yieldUnit: 'kg', qualityGrade: 'Premium' }
+        details: { yieldQuantity: 28000, yieldUnit: 'kg', qualityGrade: 'Premium' },
       },
       {
-        fieldId: fieldCorn._id,
-        userId: farmer._id,
-        activityType: 'sowing',
-        date: new Date('2026-08-10T08:00:00Z'),
-        notes: 'Precision ridge planting with 60cm row spacing.',
-        details: { seedVariety: 'Pioneer P3396 Hybrid', seedQuantityKg: 55 }
-      },
-      {
-        fieldId: fieldCorn._id,
+        fieldId: fieldSoybean._id,
         userId: farmer._id,
         activityType: 'pesticide',
-        date: new Date('2026-08-25T17:00:00Z'),
-        notes: 'Pheromone trap installation and Bacillus thuringiensis foliar spray.',
-        details: { pesticideName: 'Dipel Bt Biological Insecticide', targetPest: 'Fall Armyworm', pesticideDosage: 1.2, pesticideDosageUnit: 'kg/ha' }
-      }
+        date: new Date('2026-09-10T16:30:00Z'),
+        notes: 'Preventive neem oil spray against early pod borer.',
+        details: { pesticideName: 'Neem Extract 1500ppm', targetPest: 'Pod Borer', pesticideDosage: 2.5, pesticideDosageUnit: 'liters/ha' },
+      },
+      {
+        fieldId: fieldTomato._id,
+        userId: farmer._id,
+        activityType: 'irrigation',
+        date: new Date('2026-09-18T06:30:00Z'),
+        notes: 'Drip fertigation cycle completed for hybrid tomato nursery.',
+        details: { irrigationMethod: 'drip', durationMinutes: 90, waterVolumeLiters: 12000 },
+      },
     ]);
 
-    // 4. Create Advisory Content
+    // 5. Create Demo Advisory Articles
     await Advisory.create([
       {
         title: 'Precision Nitrogen Scheduling in Loamy Soil for Maximum Wheat Yield',
         category: 'fertiliser_tips',
         cropTypes: ['Wheat'],
-        soilTypes: ['Loamy'],
-        summary: 'Loamy soil retains nutrients effectively; learn the split-dose schedule for Nitrogen to prevent lodging and maximize grain filling.',
-        content: `### Agronomic Overview\nLoamy soil has optimal cation exchange capacity and water holding characteristics. Nitrogen should never be applied in a single heavy dose.\n\n### Application Schedule\n- **Basal:** 20% total N\n- **CRI Stage (21-25 DAS):** 50% total N before first irrigation\n- **Booting (60-65 DAS):** Remaining 30% to maximize thousand-grain weight.`,
+        soilTypes: ['Loamy', 'Black Soil'],
+        summary: 'Learn the split-dose schedule for Nitrogen to prevent lodging and maximize grain filling in wheat.',
+        content: 'Split nitrogen across basal (20%), crown root initiation at 21-25 DAS (50%), and booting stage at 60-65 DAS (30%) for optimal uptake and grain weight.',
         images: [{ url: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=800&auto=format&fit=crop', caption: 'Wheat field at booting stage' }],
         severityLevel: 'info',
-        authorId: admin._id,
+        authorId: advisor._id,
         isPublished: true,
-        tags: ['wheat', 'loam', 'nitrogen', 'fertiliser']
+        tags: ['wheat', 'loamy', 'nitrogen', 'fertiliser'],
+      },
+      {
+        title: 'Crown Root Initiation & Flowering Stage Irrigation for Wheat',
+        category: 'crop_care',
+        cropTypes: ['Wheat'],
+        soilTypes: ['Loamy', 'Black Soil', 'Alluvial Soil'],
+        summary: 'Timely irrigation at CRI (21 days) and flowering stages prevents moisture stress and boosts spikelet fertility.',
+        content: 'Avoid waterlogging in black or loamy soils. Schedule sprinkler or furrow cycles at CRI, tillering, jointing, flowering, and dough stages.',
+        images: [],
+        severityLevel: 'advisory',
+        authorId: advisor._id,
+        isPublished: true,
+        tags: ['wheat', 'irrigation'],
       },
       {
         title: 'Water Management & Aeration Cycles in Heavy Clay Soils for Paddy Rice',
         category: 'crop_care',
         cropTypes: ['Rice'],
-        soilTypes: ['Clay'],
-        summary: 'Clay soils exhibit high water retention and low percolation. Master intermittent drying cycles to prevent root asphyxiation.',
-        content: `### Challenge with Clay Soils\nClay prevents deep percolation losses, but continuous submergence creates anaerobic conditions.\n\n### AWD Protocol\n- Maintain 3-5 cm water layer in early stage.\n- Allow natural recession before reflooding.\n- Introduce 3-day aeration at mid-tillering.`,
+        soilTypes: ['Clay', 'Alluvial'],
+        summary: 'Clay soils exhibit high water retention. Master Alternate Wetting and Drying (AWD) cycles to prevent root asphyxiation.',
+        content: 'Maintain a 3-5 cm water layer in early stages, allow natural recession before reflooding, and introduce a 3-day aeration cycle at mid-tillering.',
         images: [{ url: 'https://images.unsplash.com/photo-1530507629858-e4977d30e9e0?w=800&auto=format&fit=crop', caption: 'Paddy terrace in heavy clay' }],
         severityLevel: 'advisory',
-        authorId: admin._id,
+        authorId: advisor._id,
         isPublished: true,
-        tags: ['rice', 'clay', 'irrigation', 'awd']
+        tags: ['rice', 'clay', 'irrigation', 'awd'],
       },
       {
-        title: 'Fall Armyworm (FAW) Early Scouting and Integrated Pest Management in Corn',
+        title: 'Pod Borer & Moisture Balance in Black Soil Soybean Cultivation',
         category: 'pest_indicator',
-        cropTypes: ['Corn'],
-        soilTypes: ['Sandy', 'Loamy'],
-        summary: 'Early detection of Fall Armyworm egg clusters and pin-hole windowing is essential to halt severe whorl damage.',
-        content: `### Indicators\n- Translucent windowpaning on leaf blades\n- Coarse sawdust frass in central whorls\n- Distinct inverted Y suture on caterpillar head.\n\n### Control\nSpray Bacillus thuringiensis (Bt) or Neem extract (1500ppm) into whorls in the evening.`,
-        images: [{ url: 'https://images.unsplash.com/photo-1601493700631-2b16ec4b4716?w=800&auto=format&fit=crop', caption: 'Healthy corn crop under IPM monitoring' }],
+        cropTypes: ['Soybean'],
+        soilTypes: ['Black Soil', 'Clay Loam'],
+        summary: 'Monitor flower-to-pod transition closely and ensure ridge drainage in deep black soils during heavy rains.',
+        content: 'Install pheromone traps at 5 traps/ha and spray Neem extract 1500ppm at early larval emergence. Keep furrows clear to avoid root rot.',
+        images: [],
         severityLevel: 'warning',
-        authorId: admin._id,
+        authorId: advisor._id,
         isPublished: true,
-        tags: ['corn', 'fall-armyworm', 'pest-control']
+        tags: ['soybean', 'black-soil', 'pest-control'],
+      },
+      {
+        title: 'Drip Fertigation & Calcium Management for Hybrid Tomatoes',
+        category: 'fertiliser_tips',
+        cropTypes: ['Tomato'],
+        soilTypes: ['Alluvial Soil', 'Loam', 'Loamy', 'Red Soil'],
+        summary: 'Prevent blossom-end rot in tomatoes with consistent drip moisture and balanced calcium-potassium nutrition.',
+        content: 'Maintain uniform soil moisture via daily short drip pulses. Supplement calcium nitrate during early fruiting and stake plants at 30 days.',
+        images: [],
+        severityLevel: 'advisory',
+        authorId: advisor._id,
+        isPublished: true,
+        tags: ['tomato', 'alluvial', 'drip', 'calcium'],
       },
       {
         title: 'Building Soil Organic Matter (SOM) & Moisture Retention Across Soil Types',
@@ -198,19 +246,17 @@ const autoSeedIfEmpty = async () => {
         cropTypes: [],
         soilTypes: [],
         summary: 'Universal strategies for increasing soil carbon, beneficial microbial biomass, and moisture retention.',
-        content: `### Key Strategies\n1. Cover cropping with legumes.\n2. Minimal soil disturbance and conservation tillage.\n3. Diverse crop rotations.\n4. Well-rotted compost additions.`,
+        content: 'Incorporate cover cropping with legumes, minimal conservation tillage, diverse crop rotations, and well-rotted compost additions.',
         images: [{ url: 'https://images.unsplash.com/photo-1592417817098-8f3d691a4574?w=800&auto=format&fit=crop', caption: 'Organic humus-rich soil' }],
         severityLevel: 'info',
         authorId: admin._id,
         isPublished: true,
-        tags: ['soil-health', 'organic-carbon', 'regenerative-agriculture']
-      }
+        tags: ['soil-health', 'organic-carbon', 'regenerative-agriculture'],
+      },
     ]);
 
-    console.log('[AutoSeed] ✅ Demo data successfully populated!');
+    console.log('[AutoSeed] Demo data populated! Farmer login: ramesh.farmer@agrove.org / Password123!');
   } catch (error) {
     console.error(`[AutoSeed] Error during auto-seed: ${error.message}`);
   }
 };
-
-module.exports = { autoSeedIfEmpty };

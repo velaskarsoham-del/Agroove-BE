@@ -1,73 +1,97 @@
-const mongoose = require('mongoose');
-const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
+import mongoose from 'mongoose';
+import bcrypt from 'bcryptjs';
 
-const UserSchema = new mongoose.Schema(
+const userSchema = new mongoose.Schema(
   {
     name: {
       type: String,
-      required: [true, 'Please provide your full name'],
+      required: [true, 'User full name is required'],
       trim: true,
-      maxlength: [100, 'Name cannot exceed 100 characters']
+      minlength: [2, 'Name must be at least 2 characters long'],
+      maxlength: [100, 'Name cannot exceed 100 characters'],
     },
     email: {
       type: String,
-      required: [true, 'Please provide an email address'],
+      required: [true, 'Email address is required'],
       unique: true,
       lowercase: true,
       trim: true,
-      match: [/^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/, 'Please provide a valid email']
+      match: [
+        /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+        'Please enter a valid email address',
+      ],
     },
     password: {
       type: String,
-      required: [true, 'Please provide a password'],
-      minlength: [6, 'Password must be at least 6 characters'],
-      select: false
+      required: [true, 'Password is required'],
+      minlength: [8, 'Password must be at least 8 characters long'],
+      select: false, // Security: Excluded from query results by default (NFR-03)
     },
     role: {
       type: String,
-      enum: ['farmer', 'admin'],
-      default: 'farmer'
+      enum: {
+        values: ['farmer', 'advisor', 'admin'],
+        message: '{VALUE} is not a valid user role',
+      },
+      default: 'farmer',
     },
-    farmName: {
+    phone: {
       type: String,
       trim: true,
-      default: 'My Farm'
+      default: '',
     },
-    location: {
-      type: String,
-      trim: true
-    }
+    isActive: {
+      type: Boolean,
+      default: true,
+    },
+    preferences: {
+      language: {
+        type: String,
+        default: 'en',
+      },
+      unitSystem: {
+        type: String,
+        enum: ['metric', 'imperial'],
+        default: 'metric',
+      },
+    },
+    lastLogin: {
+      type: Date,
+      default: null,
+    },
   },
   {
-    timestamps: true
+    timestamps: true,
+    toJSON: {
+      transform: (doc, ret) => {
+        delete ret.password;
+        delete ret.__v;
+        return ret;
+      },
+    },
   }
 );
 
-// Hash password before saving
-UserSchema.pre('save', async function (next) {
-  if (!this.isModified('password')) {
-    return next();
+// Indexes for query performance (NFR-02 Scalability)
+userSchema.index({ role: 1, createdAt: -1 });
+
+// Pre-save hook: Password hashing with bcrypt (NFR-03 Security)
+userSchema.pre('save', async function (next) {
+  if (!this.isModified('password')) return next();
+
+  try {
+    const salt = await bcrypt.genSalt(12);
+    this.password = await bcrypt.hash(this.password, salt);
+    next();
+  } catch (err) {
+    next(err);
   }
-  const salt = await bcrypt.genSalt(10);
-  this.password = await bcrypt.hash(this.password, salt);
-  next();
 });
 
-// Compare entered password with hashed password
-UserSchema.methods.matchPassword = async function (enteredPassword) {
-  return await bcrypt.compare(enteredPassword, this.password);
+// Compare password instance method
+userSchema.methods.comparePassword = async function (candidatePassword) {
+  return bcrypt.compare(candidatePassword, this.password);
 };
 
-// Sign JWT and return
-UserSchema.methods.getSignedJwtToken = function () {
-  return jwt.sign(
-    { id: this._id, role: this.role },
-    process.env.JWT_SECRET || 'agrove_default_secret_key_2026',
-    {
-      expiresIn: process.env.JWT_EXPIRE || '30d'
-    }
-  );
-};
-
-module.exports = mongoose.model('User', UserSchema);
+const User = mongoose.model('User', userSchema);
+export default User;

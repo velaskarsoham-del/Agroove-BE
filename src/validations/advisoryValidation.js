@@ -1,9 +1,10 @@
-const { body, param, query } = require('express-validator');
+import { body, param, query } from 'express-validator';
+import { validate } from './validate.js';
 
 const validCategories = ['crop_care', 'pest_indicator', 'fertiliser_tips', 'general'];
 const validSeverityLevels = ['info', 'advisory', 'warning', 'critical'];
 
-exports.createAdvisoryValidation = [
+export const validateCreateAdvisory = validate([
   body('title')
     .trim()
     .notEmpty()
@@ -52,10 +53,10 @@ exports.createAdvisoryValidation = [
   body('severityLevel')
     .optional()
     .isIn(validSeverityLevels)
-    .withMessage(`severityLevel must be one of: ${validSeverityLevels.join(', ')}`)
-];
+    .withMessage(`severityLevel must be one of: ${validSeverityLevels.join(', ')}`),
+]);
 
-exports.updateAdvisoryValidation = [
+export const validateUpdateAdvisory = validate([
   param('id')
     .isMongoId()
     .withMessage('A valid Advisory ID must be provided'),
@@ -76,10 +77,10 @@ exports.updateAdvisoryValidation = [
   body('severityLevel')
     .optional()
     .isIn(validSeverityLevels)
-    .withMessage(`severityLevel must be one of: ${validSeverityLevels.join(', ')}`)
-];
+    .withMessage(`severityLevel must be one of: ${validSeverityLevels.join(', ')}`),
+]);
 
-exports.advisoryQueryValidation = [
+export const validateAdvisoryQuery = validate([
   query('category')
     .optional()
     .isIn(validCategories)
@@ -93,5 +94,5 @@ exports.advisoryQueryValidation = [
   query('page')
     .optional()
     .isInt({ min: 1 })
-    .withMessage('page must be an integer >= 1')
-];
+    .withMessage('page must be an integer >= 1'),
+]);

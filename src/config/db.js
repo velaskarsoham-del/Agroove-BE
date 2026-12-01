@@ -1,42 +1,61 @@
-const mongoose = require('mongoose');
+import mongoose from 'mongoose';
+import { env } from './env.js';
 
+let isConnected = false;
 let mongodInstance = null;
 
-const connectDB = async () => {
-  const primaryUri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/agrove';
+export const connectDB = async () => {
+  if (isConnected) {
+    console.log('[Database] Using existing MongoDB connection.');
+    return mongoose.connection;
+  }
+
+  const options = {
+    autoIndex: true, // Build indexes automatically in dev/testing
+    serverSelectionTimeoutMS: 2500,
+    socketTimeoutMS: 45000,
+  };
 
   try {
-    const conn = await mongoose.connect(primaryUri, {
-      serverSelectionTimeoutMS: 2500 // Fail fast if local mongo is not running
-    });
-    console.log(`[Database] MongoDB Connected: ${conn.connection.host}/${conn.connection.name}`);
-  } catch (err) {
-    console.warn(`[Database] Direct connection to ${primaryUri} failed: ${err.message}`);
-    console.log('[Database] Initializing fallback in-memory MongoDB server for development...');
-
-    try {
-      const { MongoMemoryServer } = require('mongodb-memory-server');
-      mongodInstance = await MongoMemoryServer.create();
-      const fallbackUri = mongodInstance.getUri();
-      const conn = await mongoose.connect(fallbackUri);
-      console.log(`[Database] Connected to In-Memory MongoDB: ${conn.connection.host}`);
-    } catch (memErr) {
-      console.error(`[Database] Critical failure initializing database: ${memErr.message}`);
+    const conn = await mongoose.connect(env.MONGO_URI, options);
+    isConnected = true;
+    console.log(`[Database] MongoDB Connected successfully: ${conn.connection.host}/${conn.connection.name}`);
+    return conn;
+  } catch (error) {
+    console.warn(`[Database] Direct connection to ${env.MONGO_URI} failed: ${error.message}`);
+    if (env.NODE_ENV === 'production') {
       process.exit(1);
     }
+
+    console.log('[Database] Initializing fallback in-memory MongoDB server for development...');
+    const { MongoMemoryServer } = await import('mongodb-memory-server');
+    mongodInstance = await MongoMemoryServer.create();
+    const fallbackUri = mongodInstance.getUri();
+    const conn = await mongoose.connect(fallbackUri, { autoIndex: true });
+    isConnected = true;
+    console.log(`[Database] Connected to In-Memory MongoDB: ${conn.connection.host}`);
+    return conn;
   }
 };
 
-const disconnectDB = async () => {
-  try {
+mongoose.connection.on('disconnected', () => {
+  isConnected = false;
+  console.warn('[Database] MongoDB connection lost.');
+});
+
+mongoose.connection.on('reconnected', () => {
+  isConnected = true;
+  console.log('[Database] MongoDB reconnected successfully.');
+});
+
+export const closeDB = async () => {
+  if (isConnected) {
     await mongoose.connection.close();
-    if (mongodInstance) {
-      await mongodInstance.stop();
-    }
-    console.log('[Database] MongoDB connection closed');
-  } catch (err) {
-    console.error(`[Database] Error during disconnection: ${err.message}`);
+    isConnected = false;
   }
+  if (mongodInstance) {
+    await mongodInstance.stop();
+    mongodInstance = null;
+  }
+  console.log('[Database] MongoDB connection closed gracefully.');
 };
-
-module.exports = { connectDB, disconnectDB };

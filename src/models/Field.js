@@ -1,52 +1,127 @@
-const mongoose = require('mongoose');
+import mongoose from 'mongoose';
 
-const FieldSchema = new mongoose.Schema(
+const VALID_SOIL_TYPES = [
+  'Clay',
+  'Sandy',
+  'Loamy',
+  'Silt',
+  'Peaty',
+  'Chalky',
+  'Loam',
+  'Clay Loam',
+  'Sandy Loam',
+  'Black Soil',
+  'Red Soil',
+  'Alluvial',
+  'Alluvial Soil',
+  'Laterite Soil',
+  'Sandy Soil',
+  'Other',
+];
+
+const VALID_FIELD_STATUSES = ['active', 'fallow', 'harvested', 'preparing'];
+
+const VALID_IRRIGATION_TYPES = [
+  'Drip',
+  'Sprinkler',
+  'Flood',
+  'Rainfed',
+  'Furrow',
+  'Manual',
+  'Other',
+];
+
+const fieldSchema = new mongoose.Schema(
   {
     name: {
       type: String,
       required: [true, 'Field name is required'],
       trim: true,
-      maxlength: [120, 'Field name cannot exceed 120 characters']
+      minlength: [2, 'Field name must be at least 2 characters long'],
+      maxlength: [100, 'Field name cannot exceed 100 characters'],
     },
-    areaHectares: {
+    farm: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Farm',
+      required: [true, 'Farm ID reference is required'],
+    },
+    owner: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: [true, 'Field owner reference is required'],
+    },
+    area: {
       type: Number,
-      required: [true, 'Area in hectares is required'],
-      min: [0.01, 'Area must be greater than 0']
+      required: [true, 'Field area in hectares is required'],
+      min: [0.01, 'Field area must be greater than 0 hectares'],
+      max: [100000, 'Field area exceeds realistic maximum limit'],
     },
     mainCrop: {
       type: String,
       required: [true, 'Main crop is required'],
       trim: true,
-      maxlength: [80, 'Crop name cannot exceed 80 characters']
+      minlength: [2, 'Crop name must be at least 2 characters long'],
+      maxlength: [100, 'Crop name cannot exceed 100 characters'],
+      index: true,
     },
     soilType: {
       type: String,
       required: [true, 'Soil type is required'],
-      trim: true,
       enum: {
-        values: ['Clay', 'Sandy', 'Loamy', 'Silt', 'Peaty', 'Chalky', 'Alluvial', 'Black', 'Red', 'Other'],
-        message: '{VALUE} is not a supported soil type'
-      }
+        values: VALID_SOIL_TYPES,
+        message: '{VALUE} is not a valid soil type. Choose from: ' + VALID_SOIL_TYPES.join(', '),
+      },
+      index: true,
     },
-    userId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'User',
-      required: [true, 'Field must belong to a farmer'],
-      index: true
+    status: {
+      type: String,
+      enum: {
+        values: VALID_FIELD_STATUSES,
+        message: '{VALUE} is not a valid status',
+      },
+      default: 'active',
+      index: true,
     },
-    locationDescription: {
+    irrigationType: {
+      type: String,
+      enum: {
+        values: VALID_IRRIGATION_TYPES,
+        message: '{VALUE} is not a valid irrigation type',
+      },
+      default: 'Rainfed',
+    },
+    boundaries: [
+      {
+        lat: { type: Number, min: -90, max: 90 },
+        lng: { type: Number, min: -180, max: 180 },
+      },
+    ],
+    notes: {
       type: String,
       trim: true,
-      maxlength: [200, 'Location description cannot exceed 200 characters']
-    }
+      maxlength: [500, 'Notes cannot exceed 500 characters'],
+      default: '',
+    },
   },
   {
-    timestamps: true
+    timestamps: true,
+    toJSON: {
+      transform: (doc, ret) => {
+        delete ret.__v;
+        return ret;
+      },
+    },
   }
 );
 
-// Indexes for fast lookup by user and crop
-FieldSchema.index({ userId: 1, name: 1 });
-FieldSchema.index({ mainCrop: 1, soilType: 1 });
+// Compound Indexes for NFR-02 Scalability & Query Performance
+fieldSchema.index({ farm: 1, name: 1 }, { unique: true });
+fieldSchema.index({ owner: 1, createdAt: -1 });
+fieldSchema.index({ farm: 1, mainCrop: 1 });
+fieldSchema.index({ owner: 1, soilType: 1 });
+fieldSchema.index({ name: 'text', mainCrop: 'text' });
 
-module.exports = mongoose.model('Field', FieldSchema);
+export { VALID_SOIL_TYPES, VALID_FIELD_STATUSES, VALID_IRRIGATION_TYPES };
+
+const Field = mongoose.model('Field', fieldSchema);
+export default Field;
