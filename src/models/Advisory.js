@@ -104,6 +104,8 @@ AdvisorySchema.index({ title: 'text', summary: 'text', content: 'text', tags: 't
 AdvisorySchema.index({ cropTypes: 1, isPublished: 1 });
 AdvisorySchema.index({ soilTypes: 1, isPublished: 1 });
 AdvisorySchema.index({ category: 1, isPublished: 1 });
+AdvisorySchema.index({ isPublished: 1, updatedAt: -1 });
+AdvisorySchema.index({ updatedAt: -1 });
 
 const Advisory = mongoose.model('Advisory', AdvisorySchema);
 export default Advisory;

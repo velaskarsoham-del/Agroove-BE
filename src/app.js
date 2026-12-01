@@ -8,10 +8,12 @@ import { generalLimiter } from './middleware/rateLimiter.js';
 import { notFound, errorHandler } from './middleware/errorMiddleware.js';
 
 import authRoutes from './routes/authRoutes.js';
+import userRoutes from './routes/userRoutes.js';
 import farmRoutes from './routes/farmRoutes.js';
 import fieldRoutes from './routes/fieldRoutes.js';
 import activityRoutes from './routes/activityRoutes.js';
 import advisoryRoutes from './routes/advisoryRoutes.js';
+import weatherRoutes from './routes/weatherRoutes.js';
 
 const app = express();
 
@@ -66,11 +68,13 @@ app.get(`${env.API_PREFIX}/health`, (req, res) => {
 
 // API Routes
 app.use(`${env.API_PREFIX}/auth`, authRoutes);
+app.use(`${env.API_PREFIX}/users`, userRoutes);
 app.use(`${env.API_PREFIX}/farms`, farmRoutes);
 app.use(`${env.API_PREFIX}/fields`, fieldRoutes);
 app.use(`${env.API_PREFIX}/activities`, activityRoutes);
 app.use(`${env.API_PREFIX}/advisories`, advisoryRoutes);
 app.use(`${env.API_PREFIX}/advisory`, advisoryRoutes);
+app.use(`${env.API_PREFIX}/weather`, weatherRoutes);
 
 // Root route
 app.get('/', (req, res) => {
@@ -79,10 +83,12 @@ app.get('/', (req, res) => {
     docs: `${env.API_PREFIX}/docs`,
     endpoints: {
       auth: `${env.API_PREFIX}/auth`,
+      users: `${env.API_PREFIX}/users`,
       farms: `${env.API_PREFIX}/farms`,
       fields: `${env.API_PREFIX}/fields`,
       activities: `${env.API_PREFIX}/activities`,
       advisories: `${env.API_PREFIX}/advisories`,
+      weather: `${env.API_PREFIX}/weather`,
     },
   });
 });

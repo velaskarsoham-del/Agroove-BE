@@ -1,4 +1,4 @@
-# 📡 Agrove Backend REST API Reference
+# Agrove Backend REST API Reference
 
 > **API Version:** `v1`  
 > **Base URL:** `http://localhost:5000/api/v1`  
@@ -6,336 +6,170 @@
 
 ---
 
-## 📑 Table of Contents
+## Table of Contents
 1. [Authentication & Profile Management (FR-01)](#1-authentication--profile-management-fr-01)
-2. [Farm Management APIs (Core Data)](#2-farm-management-apis-core-data)
-3. [Field CRUD APIs (FR-02)](#3-field-crud-apis-fr-02)
-4. [Role-Based Access Control (RBAC)](#4-role-based-access-control-rbac)
-5. [Error Handling & Security Standard (NFR-03)](#5-error-handling--security-standard-nfr-03)
+2. [Admin User Role Management (NFR-03)](#2-admin-user-role-management-nfr-03)
+3. [Farm Management APIs](#3-farm-management-apis)
+4. [Field CRUD & CSV Export APIs (FR-02, FR-09)](#4-field-crud--csv-export-apis-fr-02-fr-09)
+5. [Activity, Timeline, Yield & CSV Export APIs (FR-03, FR-07, FR-08, FR-09)](#5-activity-timeline-yield--csv-export-apis-fr-03-fr-07-fr-08-fr-09)
+6. [Advisory Hub & Admin Advisory APIs (FR-04, FR-05)](#6-advisory-hub--admin-advisory-apis-fr-04-fr-05)
+7. [Weather Forecast Proxy API (FR-11)](#7-weather-forecast-proxy-api-fr-11)
+8. [Role-Based Access Control (RBAC)](#8-role-based-access-control-rbac)
+9. [Error Handling Standard (NFR-03)](#9-error-handling-standard-nfr-03)
 
 ---
 
 ## 1. Authentication & Profile Management (FR-01)
 
-### `POST /auth/signup`
-Register a new Farmer, Advisor, or Administrator.
-* **Rate Limit:** 15 requests per 15 minutes.
+### `POST /auth/signup` (Alias: `POST /auth/register`)
+Self-registration for new farmers. Any `role` value in the request body is ignored; accounts created here always receive `role: "farmer"` along with a provisioned default farm.
+* **Rate Limit:** Auth limiter (15 requests / 15 min)
 * **Access:** Public
-
-#### Request Body:
-```json
-{
-  "name": "Ramesh Patel",
-  "email": "ramesh.farmer@agrove.org",
-  "password": "Password123!",
-  "role": "farmer",
-  "phone": "+91 98765 43210",
-  "preferences": {
-    "language": "en",
-    "unitSystem": "metric"
-  }
-}
-```
-
-#### Success Response (`201 Created`):
-```json
-{
-  "success": true,
-  "message": "User registered successfully.",
-  "data": {
-    "user": {
-      "id": "65f1a2b3c4d5e6f7a8b9c0d1",
-      "name": "Ramesh Patel",
-      "email": "ramesh.farmer@agrove.org",
-      "role": "farmer",
-      "phone": "+91 98765 43210",
-      "preferences": {
-        "language": "en",
-        "unitSystem": "metric"
-      },
-      "createdAt": "2026-11-12T16:00:00.000Z"
-    },
-    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-  }
-}
-```
-
----
 
 ### `POST /auth/login`
-Authenticate existing user and receive JWT.
+Authenticate existing user and return `{ user, token }`.
 * **Access:** Public
 
-#### Request Body:
-```json
-{
-  "email": "ramesh.farmer@agrove.org",
-  "password": "Password123!"
-}
-```
-
-#### Success Response (`200 OK`):
-```json
-{
-  "success": true,
-  "message": "Login successful.",
-  "data": {
-    "user": {
-      "id": "65f1a2b3c4d5e6f7a8b9c0d1",
-      "name": "Ramesh Patel",
-      "email": "ramesh.farmer@agrove.org",
-      "role": "farmer",
-      "phone": "+91 98765 43210",
-      "lastLogin": "2026-11-12T16:15:00.000Z"
-    },
-    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-  }
-}
-```
-
----
-
-### `GET /auth/me`
-Retrieve profile of currently authenticated user.
-* **Access:** Private (Bearer Token required)
-
-#### Success Response (`200 OK`):
-```json
-{
-  "success": true,
-  "message": "Profile retrieved successfully.",
-  "data": {
-    "user": {
-      "_id": "65f1a2b3c4d5e6f7a8b9c0d1",
-      "name": "Ramesh Patel",
-      "email": "ramesh.farmer@agrove.org",
-      "role": "farmer",
-      "phone": "+91 98765 43210",
-      "preferences": { "language": "en", "unitSystem": "metric" }
-    }
-  }
-}
-```
-
----
+### `GET /auth/me` (Alias: `GET /auth/profile`)
+Retrieve the authenticated user directly from MongoDB.
+* **Access:** Private (`farmer`, `advisor`, `admin`)
 
 ### `PUT /auth/me`
-Update current user profile attributes (name, phone, preferences).
-* **Access:** Private
-
-#### Request Body:
-```json
-{
-  "name": "Ramesh K. Patel",
-  "phone": "+91 98765 99999",
-  "preferences": {
-    "language": "mr",
-    "unitSystem": "metric"
-  }
-}
-```
-
----
+Update whitelisted profile attributes (`name`, `phone`, `preferences.language`, `preferences.unitSystem`). Any `role` or `isActive` field in the body is ignored.
+* **Access:** Private (`farmer`, `advisor`, `admin`)
 
 ### `PUT /auth/change-password`
-Change password securely verifying the old password.
+Verify `currentPassword` and update to `newPassword`.
 * **Access:** Private
 
-#### Request Body:
-```json
-{
-  "currentPassword": "Password123!",
-  "newPassword": "NewSecurePassword456!"
-}
-```
-
----
-
-## 2. Farm Management APIs (Core Data)
-
-### `POST /farms`
-Create a new farm holding.
-* **Access:** Private (`farmer`, `admin`)
-
-#### Request Body:
-```json
-{
-  "name": "Green Horizon Valley Farm",
-  "totalArea": 45.5,
-  "climateZone": "Semi-Arid Subtropical",
-  "location": {
-    "address": "Plot 44, Agricultural Corridor",
-    "city": "Nashik",
-    "state": "Maharashtra",
-    "country": "India",
-    "coordinates": { "lat": 19.9975, "lng": 73.7898 }
-  },
-  "description": "Mixed cropping farm specializing in cereals and pulses."
-}
-```
-
----
-
-### `GET /farms`
-List farms belonging to the authenticated farmer (or all farms if requested by `admin`).
-* **Query Parameters:** `page` (default 1), `limit` (default 10, max 100), `search`
-
----
-
-### `GET /farms/:id`
-Get farm details including aggregated field counts and total cultivated hectares.
-
----
-
-### `PUT /farms/:id`
-Update farm details (Owner or Admin only).
-
----
-
-### `DELETE /farms/:id`
-Delete farm and cascade-deletes associated fields (Owner or Admin only).
-
----
-
-## 3. Field CRUD APIs (FR-02)
-
-### `POST /fields`
-Create and register a field parcel.
-* **Access:** Private (`farmer`, `admin`)
-
-#### Request Body:
-```json
-{
-  "name": "North Acre Plot 1",
-  "farm": "65f1b2c3d4e5f6a7b8c9d0e2",
-  "area": 12.5,
-  "mainCrop": "Wheat",
-  "soilType": "Loamy",
-  "status": "active",
-  "irrigationType": "Sprinkler",
-  "boundaries": [
-    { "lat": 19.9981, "lng": 73.7901 },
-    { "lat": 19.9985, "lng": 73.7915 },
-    { "lat": 19.9972, "lng": 73.7918 },
-    { "lat": 19.9968, "lng": 73.7903 }
-  ],
-  "notes": "Sown with HD-2967 wheat variety."
-}
-```
-
-#### Allowed Soil Types:
-`'Clay'`, `'Sandy'`, `'Loamy'`, `'Silt'`, `'Peaty'`, `'Chalky'`, `'Loam'`, `'Clay Loam'`, `'Sandy Loam'`, `'Black Soil'`, `'Red Soil'`, `'Alluvial'`, `'Other'`
-
-#### Allowed Statuses:
-`'active'`, `'fallow'`, `'harvested'`, `'preparing'`
-
----
-
-### `GET /fields`
-Retrieve fields with high-performance filtering and pagination (**NFR-02 Scalability**).
+### `POST /auth/logout`
+Acknowledge logout.
 * **Access:** Private
 
-#### Query Parameters:
-| Param | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| `page` | Integer | `1` | Page number |
-| `limit` | Integer | `10` | Records per page (capped at 100) |
-| `farm` | MongoId | — | Filter by specific Farm ID |
-| `mainCrop` | String | — | Filter by crop name (case-insensitive) |
-| `soilType` | String | — | Filter by exact soil classification |
-| `status` | String | — | Filter by status (`active`, `fallow`, etc.) |
-| `sortBy` | String | `'createdAt'`| Field to sort by (`area`, `name`, `createdAt`) |
-| `order` | String | `'desc'` | Sort order (`asc` or `desc`) |
-| `search` | String | — | Full-text search across field name & crop |
+---
 
-#### Success Response (`200 OK`):
+## 2. Admin User Role Management (NFR-03)
+
+### `GET /users`
+List users with pagination and filtering. Password hashes are never returned.
+* **Access:** Private (`admin` only)
+* **Query Params:** `page` (default `1`), `limit` (default `20`, max `100`), `role` (`farmer` | `advisor` | `admin`), `q` (case-insensitive name/email search)
+
+### `PATCH /users/:id/role`
+Promote a farmer to `advisor` or demote an advisor to `farmer`.
+* **Access:** Private (`admin` only)
+* **Body:** `{ "role": "farmer" | "advisor" }`
+* **Rules:** An admin cannot change their own role (`400`); `admin` accounts cannot be created or modified via this endpoint (`400`); invalid role values return `422`.
+
+---
+
+## 3. Farm Management APIs
+
+- `GET /farms` — List own farms (`farmer`) or all farms (`admin`). `advisor` → `403`.
+- `GET /farms/:id` — Get farm details & field stats (`farmer` own, `admin` any). `advisor` → `403`.
+- `POST /farms` — Create farm (`farmer` only; `advisor` / `admin` → `403`).
+- `PUT /farms/:id` & `PATCH /farms/:id` — Update own farm (`farmer` owner only; `advisor` / `admin` → `403`). Supports updating `location.city`, `location.state`, `location.coordinates.{lat,lng}`.
+- `DELETE /farms/:id` — Delete own farm and cascade fields/activities (`farmer` owner only; `advisor` / `admin` → `403`).
+
+---
+
+## 4. Field CRUD & CSV Export APIs (FR-02, FR-09)
+
+- `GET /fields` — Paginated list of own fields (`farmer`) or all fields (`admin`). `advisor` → `403`.
+- `GET /fields/export/csv` — Download UTF-8 BOM CSV with formula-injection protection. Headers: `Field_ID,Farm_Name,Field_Name,Area_Ha,Main_Crop,Soil_Type,Status,Irrigation_Type,Created_At`. `farmer` gets own rows, `admin` gets all, `advisor` → `403`.
+- `GET /fields/farm/:farmId` — Get fields for a farm (`farmer` own, `admin` any).
+- `GET /fields/:id` — Get single field (`farmer` own, `admin` any).
+- `POST /fields` — Register a field (`farmer` owner only).
+- `PUT /fields/:id` & `PATCH /fields/:id` — Update own field (`farmer` owner only).
+- `DELETE /fields/:id` — Delete own field and cascade activities (`farmer` owner only).
+
+---
+
+## 5. Activity, Timeline, Yield & CSV Export APIs (FR-03, FR-07, FR-08, FR-09)
+
+- `GET /activities` & `GET /fields/:fieldId/activities` — List activities (`farmer` own, `admin` all; `advisor` → `403`).
+- `GET /activities/:id` — Get single activity (`farmer` own, `admin` any; `advisor` → `403`).
+- `POST /activities` & `POST /fields/:fieldId/activities` — Log activity (`farmer` field owner only; `advisor` / `admin` → `403`). Supports `details.yieldUnit` in `['kg', 'tonnes', 'quintals', 'bags']`.
+- `PUT /activities/:id` & `PATCH /activities/:id` — Update own activity (`farmer` owner only).
+- `DELETE /activities/:id` — Delete own activity (`farmer` owner only).
+- `GET /activities/export/csv` — Download UTF-8 BOM CSV with formula-injection hardening.
+
+### `GET /activities/timeline` (FR-07)
+Filterable, paginated seasonal timeline (`farmer` own, `admin` all; `advisor` → `403`).
+* **Query Params:** `fieldId` (MongoId), `type` (comma-separated subset of `sowing,irrigation,pesticide,fertiliser,harvest`), `from` / `to` (ISO dates, `from <= to`), `order` (`desc` | `asc`), `page` (default `1`), `limit` (default `20`, max `100`).
+* **Response:** `{ success: true, count, data: [...], pagination: { page, limit, total, pages } }`
+
+### `GET /activities/yield-summary` (FR-08)
+Server-side unit-normalized (`kg: 1`, `quintals: 100`, `tonnes: 1000`, `bags: 50`) harvest aggregation (`farmer` own, `admin` all; `advisor` → `403`).
+* **Query Params:** `from`, `to` (ISO dates), `groupBy` (`crop` default | `field`).
+* **Response:**
 ```json
 {
   "success": true,
-  "message": "Fields retrieved successfully.",
-  "data": [
-    {
-      "_id": "65f1c3d4e5f6a7b8c9d0e1f3",
-      "name": "North Acre Plot 1",
-      "farm": {
-        "_id": "65f1b2c3d4e5f6a7b8c9d0e2",
-        "name": "Green Horizon Valley Farm",
-        "location": { "city": "Nashik", "state": "Maharashtra" }
-      },
-      "area": 12.5,
-      "mainCrop": "Wheat",
-      "soilType": "Loamy",
-      "status": "active",
-      "irrigationType": "Sprinkler",
-      "createdAt": "2026-11-12T15:40:00.000Z"
-    }
-  ],
-  "meta": {
-    "summary": {
-      "returnedCount": 1,
-      "totalMatchingAreaHectares": 12.5
+  "data": {
+    "totals": {
+      "totalYieldKg": 12450,
+      "harvestCount": 9,
+      "harvestedAreaHa": 14.5,
+      "avgYieldPerHaKg": 858.6,
+      "topCrop": "Wheat"
     },
-    "pagination": {
-      "totalRecords": 5,
-      "currentPage": 1,
-      "totalPages": 1,
-      "limit": 10,
-      "hasNextPage": false,
-      "hasPrevPage": false
-    }
+    "groups": [
+      {
+        "key": "wheat",
+        "crop": "Wheat",
+        "totalYieldKg": 7200,
+        "harvestCount": 4,
+        "areaHa": 8,
+        "yieldPerHaKg": 900,
+        "fieldsInvolved": ["North Plot", "East Plot"]
+      }
+    ]
   }
 }
 ```
+Each field's area is counted once per date range even if harvested multiple times; zero-area fields yield `0` kg/ha cleanly.
 
 ---
 
-### `GET /fields/:id`
-Retrieve detailed profile of a single field by its ID.
+## 6. Advisory Hub & Admin Advisory APIs (FR-04, FR-05)
+
+Aliases `/api/v1/advisories` and `/api/v1/advisory` are both active.
+
+- `GET /advisories` — Authenticated (`401` without token). Returns published advisories matching optional `category`, `crop`, `soil`, `q` / `search`, `page`, `limit`.
+- `GET /advisories/contextual/:fieldId` — `farmer` (own field) or `admin` (`advisor` → `403`). Matches field's crop & soil case-insensitively.
+- `GET /advisories/:id` — Published advisory detail (`404` for unpublished items if caller is `farmer`).
+- `GET /advisories/admin` — `admin` / `advisor`. Lists all advisories (including `isPublished: false`), sorted by `updatedAt desc`, with filters `category`, `crop`, `soil`, `published` (`true` | `false`), `q`, `page`, `limit <= 100`.
+- `GET /advisories/admin/:id` — `admin` / `advisor`. Fetch any advisory regardless of publish status.
+- `GET /advisories/admin/metrics` — `admin` / `advisor`. Counts (`totalCount`, `publishedCount`, `draftCount`, breakdowns).
+- `GET /advisories/admin/options` — `admin` / `advisor`. Canonical `VALID_SOIL_TYPES`, categories, and severity levels.
+- `POST /advisories/admin` — `admin` / `advisor`. `cropTypes` and `soilTypes` are trimmed, lowercased, and deduplicated; `images` max 4 with `https://` URLs. For `advisor`, `isPublished` is forced `false`.
+- `PUT /advisories/admin/:id` — `admin` (any) or `advisor` (own `authorId` only; `403` otherwise). If an advisor edits a published advisory, `isPublished` reverts to `false` with `revertedToDraft: true`.
+- `PATCH /advisories/admin/:id/publish` — `admin` only (`{ isPublished: boolean }`).
+- `DELETE /advisories/admin/:id` — `admin` only.
 
 ---
 
-### `PUT /fields/:id`
-Update an existing field parcel.
-* **Access:** Private (Owner or Admin)
+## 7. Weather Forecast Proxy API (FR-11)
 
-#### Request Body (All fields optional):
-```json
-{
-  "name": "North Acre Plot 1 - Sown",
-  "area": 13.0,
-  "mainCrop": "Wheat HD-2967",
-  "soilType": "Loamy",
-  "status": "active",
-  "irrigationType": "Drip"
-}
-```
+### `GET /weather?farmId=<id>`
+Proxies Open-Meteo (`forecast_days=5`, 4s `AbortController` timeout, 30-min in-memory cache by rounded coords, 30 req/min per-user rate limit).
+* **Access:** `farmer` (own farm) or `admin` (any farm). `advisor` → `403`.
+* **Error Codes:**
+  - `422 { code: "FARM_LOCATION_MISSING" }` when `farm.location.coordinates` are unset.
+  - `502 { code: "WEATHER_UNAVAILABLE" }` on upstream failure or timeout.
 
 ---
 
-### `DELETE /fields/:id`
-Delete a field record.
-* **Access:** Private (Owner or Admin)
+## 8. Role-Based Access Control (RBAC)
+
+- **`farmer`:** Manages own farm, fields, activities, timeline, yield, weather, CSV exports; reads published contextual advisories.
+- **`advisor`:** Authors advisory drafts and edits own advisories; browses published Advisory Hub; blocked (`403`) from all farmer data and publish/delete/user-role endpoints.
+- **`admin`:** Manages all advisories (publish/unpublish/delete), manages user roles (`farmer` ↔ `advisor`), and has read-only API oversight over farms, fields, activities, yields, CSV exports, and weather (`POST/PUT/PATCH/DELETE` on farmer data returns `403`).
 
 ---
 
-### `GET /fields/farm/:farmId`
-Get all fields belonging to a specific farm holding with aggregated farm metrics.
-
----
-
-## 4. Role-Based Access Control (RBAC)
-
-The portal implements strict role-based access control:
-
-| Role | Permissions |
-| :--- | :--- |
-| **`farmer`** | Create, view, update, delete own farms & fields. Manage personal profile. |
-| **`advisor`** | View-only access to farmer plots and records to generate tailored agronomic advice. |
-| **`admin`** | Full unrestricted access to manage all farms, fields, and user records. |
-
----
-
-## 5. Error Handling & Security Standard (NFR-03)
+## 9. Error Handling Standard (NFR-03)
 
 Standardized JSON error envelope:
 ```json
@@ -350,16 +184,4 @@ Standardized JSON error envelope:
   ]
 }
 ```
-
-### HTTP Status Code Conventions:
-- `200 OK`: Request succeeded.
-- `201 Created`: Resource successfully created.
-- `400 Bad Request`: Malformed request or business logic rejection.
-- `401 Unauthorized`: Token missing, expired, or invalid signature.
-- `403 Forbidden`: User lacks necessary permissions or role.
-- `404 Not Found`: Target resource does not exist.
-- `409 Conflict`: Duplicate key conflict (e.g., email already registered or duplicate field name on the same farm).
-- `422 Unprocessable Entity`: Input validation failure.
-- `429 Too Many Requests`: Rate limit threshold exceeded.
-- `500 Internal Server Error`: Server exception (stack traces suppressed in production).
-
+Validation middleware (`validations/validate.js`) returns `422 Unprocessable Entity`; controller business-logic checks (e.g. changing own role) return `400 Bad Request`; missing/invalid tokens return `401`; unauthorized roles or ownership mismatches return `403`; missing resources return `404`; upstream weather unavailability returns `502`.

@@ -51,7 +51,8 @@ describe('Unified Backend Integration Tests (Auth, Farms, Fields, Activities, Ad
       .get('/api/v1/activities/yield-summary')
       .set('Authorization', `Bearer ${token}`);
     assert.strictEqual(yieldRes.status, 200);
-    assert.ok(yieldRes.body.data.length >= 1);
+    assert.ok(yieldRes.body.data.groups.length >= 1);
+    assert.ok(yieldRes.body.data.totals.totalYieldKg > 0);
 
     const advisoryRes = await request(app)
       .get(`/api/v1/advisories/contextual/${wheatField._id}`)

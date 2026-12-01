@@ -18,10 +18,9 @@ export const verifyFieldOwnership = async (req, res, next) => {
     }
 
     const isOwner = field.owner && field.owner.toString() === req.user._id.toString();
-    const isAdmin = req.user.role === 'admin';
-    const isAdvisorRead = req.user.role === 'advisor' && req.method === 'GET';
+    const isAdminRead = req.user.role === 'admin' && req.method === 'GET';
 
-    if (!isOwner && !isAdmin && !isAdvisorRead) {
+    if (!isOwner && !isAdminRead) {
       return errorResponse(
         res,
         403,

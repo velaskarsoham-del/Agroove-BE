@@ -6,6 +6,7 @@ import {
   updateField,
   deleteField,
   getFieldsByFarm,
+  exportFieldsCSV,
 } from '../controllers/fieldController.js';
 import { protect } from '../middleware/authMiddleware.js';
 import { authorize } from '../middleware/roleMiddleware.js';
@@ -27,15 +28,18 @@ router.use('/:fieldId/activities', activityRoutes);
 
 router
   .route('/')
-  .post(authorize('farmer', 'admin'), validateCreateField, createField)
-  .get(validateQueryFields, getFields);
+  .post(authorize('farmer'), validateCreateField, createField)
+  .get(authorize('farmer', 'admin'), validateQueryFields, getFields);
 
-router.get('/farm/:farmId', getFieldsByFarm);
+router.get('/export/csv', authorize('farmer', 'admin'), exportFieldsCSV);
+
+router.get('/farm/:farmId', authorize('farmer', 'admin'), getFieldsByFarm);
 
 router
   .route('/:id')
-  .get(validateFieldId, getFieldById)
-  .put(authorize('farmer', 'admin'), validateUpdateField, updateField)
-  .delete(authorize('farmer', 'admin'), validateFieldId, deleteField);
+  .get(authorize('farmer', 'admin'), validateFieldId, getFieldById)
+  .put(authorize('farmer'), validateUpdateField, updateField)
+  .patch(authorize('farmer'), validateUpdateField, updateField)
+  .delete(authorize('farmer'), validateFieldId, deleteField);
 
 export default router;

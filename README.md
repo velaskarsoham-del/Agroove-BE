@@ -1,156 +1,77 @@
-# 🌾 Agrove — Backend Service: Auth & Core Data
+# Agrove — Backend Service
 
-> **Role:** Role 1 — Backend Lead: Auth & Core Data  
-> **Requirements Covered:** `FR-01`, `FR-02`, `NFR-02`, `NFR-03`  
-> **Technology Stack:** Node.js (ESM), Express 4, MongoDB (Mongoose 8), JWT, BcryptJS, Helmet, Express-Validator, Node Native Test Runner  
+> **Requirements Covered:** `FR-01`–`FR-09`, `FR-11`, `NFR-01`–`NFR-08`  
+> **Technology Stack:** Node.js (ESM), Express 4, MongoDB (Mongoose 8), JWT, BcryptJS, Helmet, Express-Validator, Node Native Test Runner
 
 ---
 
-## 🚀 Quick Start Guide
+## Quick Start
 
 ### 1. Installation
-Navigate into the `backend` folder and install dependencies:
 ```bash
 cd backend
 npm install
 ```
 
-### 2. Environment Configuration (NFR-03 Compliance)
-Copy `.env.example` to create your local `.env`:
+### 2. Environment Configuration
+Copy `.env.example` to `.env`:
 ```bash
 cp .env.example .env
 ```
-Ensure your `.env` contains your MongoDB connection string (e.g. MongoDB Atlas or local `mongodb://127.0.0.1:27017/agrove_db`).
-> ⚠️ **Note:** `.env` is ignored by `.gitignore` and must **never** be committed to Git.
+- **Production required:** `NODE_ENV=production`, a non-default `JWT_SECRET` (startup throws if missing or default), `MONGO_URI`, and `CLIENT_ORIGIN` (comma-separated allowed frontend origins).
+- **Optional:** `WEATHER_CACHE_TTL_MS` (defaults to `1800000` ms / 30 minutes). No weather API key is required.
+- `.env` is ignored by `.gitignore` and must never be committed.
 
 ### 3. Run Development Server
 ```bash
 npm run dev
 ```
-The server will boot on port `5000` (or `PORT` specified in `.env`):
 - Health check: `http://localhost:5000/health`
 - Base API: `http://localhost:5000/api/v1`
 
-### 4. Run Test Suite
-Execute the 17 automated unit and integration tests:
+### 4. Run Tests & Benchmarks
 ```bash
 npm test
-```
-
-### 5. Seed Demo Data (Optional for Team Testing)
-Seeds demo users (Farmer, Advisor, Admin), a demo farm, and 5 demo fields:
-```bash
-npm run seed
-```
-
-### 6. Run Scalability Query Benchmark (NFR-02)
-Verify database indexes and execution plans:
-```bash
 npm run benchmark
 ```
 
----
-
-## 📁 Project Architecture
-
-```
-backend/
-├── docs/
-│   ├── SHARED_SCHEMAS.md     # Week 1 Mongo schemas shared with team
-│   └── API_DOCUMENTATION.md  # Comprehensive REST API reference & examples
-├── src/
-│   ├── config/
-│   │   ├── db.js             # Mongoose connection with retry & error hooks
-│   │   └── env.js            # Environment validation & default fallbacks
-│   ├── controllers/
-│   │   ├── authController.js # Signup, login, profile, password change
-│   │   ├── farmController.js # Farm CRUD operations
-│   │   └── fieldController.js# Field CRUD, filtering, pagination (FR-02)
-│   ├── middleware/
-│   │   ├── authMiddleware.js # JWT validation & user attachment
-│   │   ├── roleMiddleware.js # Role-based access control (RBAC) & ownership
-│   │   ├── rateLimiter.js    # Rate limiting for DDoS and brute-force (NFR-03)
-│   │   └── errorMiddleware.js# Central error handler & 404 router
-│   ├── models/
-│   │   ├── User.js           # User schema (roles, bcrypt pre-save, indexes)
-│   │   ├── Farm.js           # Farm schema
-│   │   └── Field.js          # Field schema (area in ha, crop, soil, indexes)
-│   ├── routes/
-│   │   ├── authRoutes.js     # /api/v1/auth
-│   │   ├── farmRoutes.js     # /api/v1/farms
-│   │   └── fieldRoutes.js    # /api/v1/fields
-│   ├── scripts/
-│   │   ├── seedData.js       # Database seeder for demo data
-│   │   └── benchmarkQuery.js # NFR-02 query execution & indexing verification
-│   ├── utils/
-│   │   ├── apiResponse.js    # Standardized JSON response envelope
-│   │   └── jwt.js            # JWT sign & verify helpers
-│   ├── validations/
-│   │   ├── authValidation.js # Input validation rules for auth
-│   │   ├── farmValidation.js # Input validation rules for farms
-│   │   ├── fieldValidation.js# Input validation rules for fields
-│   │   └── validate.js       # express-validator middleware runner
-│   ├── app.js                # Express app configuration & middleware
-│   └── server.js             # Server bootstrap & graceful shutdown
-├── tests/
-│   ├── api.test.js           # API route & security header tests
-│   ├── auth.test.js          # Bcrypt, JWT, and RBAC middleware tests
-│   └── field.test.js         # Domain rules, validation, and soil types
-├── .env.example              # Public template for environment variables
-├── package.json              # Backend dependencies & npm scripts
-└── README.md                 # This documentation file
-```
+### 5. Dev-Only Seed Data
+`autoSeedIfEmpty()` runs automatically on startup only when `NODE_ENV !== 'production'` and the database is empty, or manually via `npm run seed` (also blocked in production).
+Seeded dev-only accounts (see `src/seeds/autoSeed.js` locally for credentials):
+- Farmer 1: `ramesh.farmer@agrove.org` (multi-season activities, mixed-unit harvests, Nashik farm coordinates)
+- Farmer 2: `priya.farmer@agrove.org` (isolated farm/field/activity)
+- Advisor: `sunita.advisor@agrove.org`
+- Admin: `admin@agrove.org`
 
 ---
 
-## 🎯 Verification Against Assigned Requirements
+## Role-Based Access Control Matrix (NFR-03)
 
-### 1. Schemas for User, Farm, Field (Shared with team in Week 1)
-- **User**: Name, email (unique), password (bcrypt salt rounds 12, `select: false`), role (`farmer`, `advisor`, `admin`), phone, preferences.
-- **Farm**: Name, owner (User ref), location (coordinates, address), totalArea, climateZone.
-- **Field**: Name, farm (Farm ref), owner (User ref), area in hectares (min 0.01), mainCrop, soilType (validated agricultural categories), status, irrigationType, boundaries.
-- Full shared specification document created at `docs/SHARED_SCHEMAS.md`.
+| Endpoint Group | No Token | Farmer | Advisor | Admin |
+|---|---|---|---|---|
+| `POST /auth/signup`, `POST /auth/login` | Public | Public | Public | Public |
+| `GET /auth/me`, `PUT /auth/me` | `401` | Own | Own | Own |
+| Farms & Fields `GET` | `401` | Own | `403` | All (read) |
+| Farms & Fields `POST/PUT/PATCH/DELETE` | `401` | Own | `403` | `403` |
+| Activities `GET` list/one | `401` | Own | `403` | All (read) |
+| Activities `POST/PUT/PATCH/DELETE` | `401` | Own | `403` | `403` |
+| `GET /activities/timeline`, `/activities/yield-summary` | `401` | Own | `403` | All (read) |
+| `GET /activities/export/csv`, `GET /fields/export/csv` | `401` | Own rows | `403` | All rows |
+| `GET /weather?farmId=` | `401` | Own farm | `403` | Any farm |
+| `GET /advisories` | `401` | Published | Published | Published |
+| `GET /advisories/contextual/:fieldId` | `401` | Own field | `403` | Any field |
+| `GET /advisories/admin`, `/admin/:id`, `/admin/metrics`, `/admin/options` | `401` | `403` | Allowed | Allowed |
+| `POST /advisories/admin` | `401` | `403` | Allowed (`isPublished: false` forced) | Allowed |
+| `PUT /advisories/admin/:id` | `401` | `403` | Own only (published reverts to draft) | Any |
+| `PATCH /advisories/admin/:id/publish`, `DELETE /advisories/admin/:id` | `401` | `403` | `403` | Allowed |
+| `GET /users`, `PATCH /users/:id/role` | `401` | `403` | `403` | Allowed |
 
-### 2. Scaffold Express App & DB Connection
-- Modular Express 4 application with security headers (`helmet`), CORS, rate limiting, and request body size constraints.
-- Resilient Mongoose connection with reconnection events, connection pooling options, and graceful shutdown handlers (`SIGINT`/`SIGTERM`).
+---
 
-### 3. Signup / Login / Profile APIs (FR-01)
-- `POST /api/v1/auth/signup`: Validates input, hashes password, generates JWT.
-- `POST /api/v1/auth/login`: Authenticates credentials with bcrypt compare, generates JWT.
-- `GET /api/v1/auth/me`: Fetches profile of current user.
-- `PUT /api/v1/auth/me`: Updates profile details.
-- `PUT /api/v1/auth/change-password`: Verifies existing password and updates to new password.
-- `POST /api/v1/auth/logout`: Invalidates session.
-
-### 4. Role-Based Authorization Middleware
-- `protect`: Extracts and verifies JWT from Bearer header, validates user exists and is active.
-- `authorize(...roles)`: Restricts endpoints to specific roles (`farmer`, `advisor`, `admin`).
-- `verifyOwnershipOrAdmin`: Ensures users can only view or modify their own farms and fields unless they are administrators.
-
-### 5. Field CRUD APIs (FR-02)
-- `POST /api/v1/fields`: Registers field with name, area in hectares, main crop, soil type, and farm link.
-- `GET /api/v1/fields`: Retrieves fields with pagination, filtering by farm, crop, soil type, and search query.
-- `GET /api/v1/fields/:id`: Fetches single field details.
-- `PUT /api/v1/fields/:id`: Updates field attributes with ownership protection.
-- `DELETE /api/v1/fields/:id`: Deletes field with ownership protection.
-- `GET /api/v1/fields/farm/:farmId`: Returns all fields belonging to a specific farm.
-
-### 6. Credentials Protection (NFR-03)
-- `.gitignore` strictly excludes `.env`, `backend/.env`, and any secrets files.
-- `.env.example` provides non-sensitive template documentation.
-- Database credentials and JWT secrets are only loaded from `process.env`.
-- Passwords are encrypted with `bcryptjs` (salt 12) and excluded from queries by default (`select: false`).
-- Production error handler conceals internal database errors and stack traces.
-- Brute-force rate limiting applied to authentication endpoints (`authLimiter`).
-
-### 7. Scalability Checks (NFR-02)
-- Strategic MongoDB indexing:
-  - `{ email: 1 }` (Unique B-tree index on User)
-  - `{ farm: 1, name: 1 }` (Unique compound index on Field)
-  - `{ owner: 1, createdAt: -1 }` (Pre-sorted dashboard queries)
-  - `{ farm: 1, mainCrop: 1 }` (Advisory and crop filtering)
-  - Text index on `{ name: "text", mainCrop: "text" }`
-- `.lean()` applied to read queries for zero-overhead JSON serialization.
-- Verified query execution plans with `npm run benchmark`.
-
+## Key Features & Modules
+- **Auth & Users (`authController.js`, `userController.js`):** Self-registration always creates `farmer`. Profile updates whitelist fields (mass-assignment blocked). `protect` loads the user from MongoDB on every request so role changes apply immediately.
+- **CSV Export (`utils/csv.js`):** Shared `escapeCsv` / `buildCsv` adds UTF-8 BOM, doubles quotes, and prefixes `=`, `+`, `-`, `@`, `\t`, `\r` to prevent spreadsheet formula injection.
+- **Yield Analytics (`utils/yield.js`, `activityController.js`):** Server-side unit normalization (`KG_PER_UNIT`: `kg: 1`, `quintals: 100`, `tonnes: 1000`, `bags: 50`), deduplicated field areas per range, crop/field grouping, zero-area guard.
+- **Timeline (`activityController.js`, `Activity.js`):** Compound indexes (`{ userId: 1, fieldId: 1, date: -1 }`, etc.), multi-type filtering, season/date range, order, and pagination.
+- **Advisory Management (`advisoryController.js`):** Lowercase normalized `cropTypes` and `soilTypes`, `https://`-only image URLs (max 4), canonical soil list from `Field.js`, draft-only authoring for advisors.
+- **Weather Proxy (`services/weatherService.js`, `weatherController.js`):** Keyless Open-Meteo integration (non-commercial free tier) with 4s `AbortController` timeout, 30-min rounded-coord in-memory cache, WMO code mapping, and 30 req/min per-user rate limiting.

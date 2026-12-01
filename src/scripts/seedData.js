@@ -9,6 +9,10 @@ import { autoSeedIfEmpty } from '../seeds/autoSeed.js';
 
 const seedData = async () => {
   try {
+    if (env.NODE_ENV === 'production') {
+      console.error('[Seed] Refusing to wipe and seed demo data in production.');
+      process.exit(1);
+    }
     console.log('[Seed] Connecting to MongoDB...');
     await mongoose.connect(env.MONGO_URI, {
       serverSelectionTimeoutMS: env.MONGO_URI.startsWith('mongodb+srv://') ? 10000 : 5000,

@@ -33,6 +33,28 @@ export const validateUpdateFarm = validate([
   body('totalArea')
     .optional()
     .isFloat({ min: 0 }).withMessage('Total area must be a positive number'),
+  body('location')
+    .optional()
+    .isObject().withMessage('Location must be an object'),
+  body('location.city')
+    .optional()
+    .isString()
+    .trim()
+    .isLength({ max: 100 }).withMessage('City cannot exceed 100 characters'),
+  body('location.state')
+    .optional()
+    .isString()
+    .trim()
+    .isLength({ max: 100 }).withMessage('State cannot exceed 100 characters'),
+  body('location.coordinates')
+    .optional()
+    .isObject().withMessage('Coordinates must be an object'),
+  body('location.coordinates.lat')
+    .optional({ nullable: true })
+    .isFloat({ min: -90, max: 90 }).withMessage('Latitude must be between -90 and 90'),
+  body('location.coordinates.lng')
+    .optional({ nullable: true })
+    .isFloat({ min: -180, max: 180 }).withMessage('Longitude must be between -180 and 180'),
 ]);
 
 export const validateFarmId = validate([

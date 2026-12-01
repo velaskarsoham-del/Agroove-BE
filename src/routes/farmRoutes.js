@@ -21,14 +21,15 @@ router.use(protect);
 
 router
   .route('/')
-  .post(authorize('farmer', 'admin'), validateCreateFarm, createFarm)
-  .get(getFarms);
+  .post(authorize('farmer'), validateCreateFarm, createFarm)
+  .get(authorize('farmer', 'admin'), getFarms);
 
 router
   .route('/:id')
-  .get(validateFarmId, getFarmById)
-  .put(authorize('farmer', 'admin'), validateUpdateFarm, updateFarm)
-  .delete(authorize('farmer', 'admin'), validateFarmId, deleteFarm);
+  .get(authorize('farmer', 'admin'), validateFarmId, getFarmById)
+  .put(authorize('farmer'), validateUpdateFarm, updateFarm)
+  .patch(authorize('farmer'), validateUpdateFarm, updateFarm)
+  .delete(authorize('farmer'), validateFarmId, deleteFarm);
 
 export default router;
 

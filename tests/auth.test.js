@@ -1,5 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert';
+import { execFileSync } from 'node:child_process';
 import bcrypt from 'bcryptjs';
 import { signToken, verifyToken } from '../src/utils/jwt.js';
 import { authorize } from '../src/middleware/roleMiddleware.js';
@@ -73,6 +74,23 @@ describe('Auth & Security Unit Tests (FR-01, NFR-03)', () => {
     assert.strictEqual(statusSent, 403, 'Should return 403 Forbidden for unauthorized role');
     assert.strictEqual(jsonSent.success, false);
     assert.match(jsonSent.message, /Forbidden/);
+  });
+
+  test('Production Env Guard: throws when NODE_ENV=production and JWT_SECRET is default', () => {
+    assert.throws(() => {
+      execFileSync(
+        process.execPath,
+        ['-e', "import('./src/config/env.js')"],
+        {
+          env: {
+            ...process.env,
+            NODE_ENV: 'production',
+            JWT_SECRET: 'agrove_default_dev_secret_change_in_production_123!',
+          },
+          stdio: 'pipe',
+        }
+      );
+    });
   });
 });
 

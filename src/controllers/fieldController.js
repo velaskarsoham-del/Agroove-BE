@@ -2,6 +2,7 @@ import Field from '../models/Field.js';
 import Farm from '../models/Farm.js';
 import Activity from '../models/Activity.js';
 import { successResponse, errorResponse } from '../utils/apiResponse.js';
+import { buildCsv } from '../utils/csv.js';
 
 /**
  * @desc    Create a new Field (FR-02)
@@ -18,8 +19,8 @@ export const createField = async (req, res, next) => {
       return errorResponse(res, 404, 'Associated Farm not found.');
     }
 
-    // Authorization: User must own the farm or be admin
-    if (req.user.role !== 'admin' && farm.owner.toString() !== req.user._id.toString()) {
+    // Authorization: User must own the farm
+    if (farm.owner.toString() !== req.user._id.toString()) {
       return errorResponse(res, 403, 'Forbidden: You can only register fields on farms you own.');
     }
 
@@ -150,10 +151,9 @@ export const getFieldById = async (req, res, next) => {
       return errorResponse(res, 404, 'Field not found.');
     }
 
-    // Check authorization: User must own the field or be admin/advisor
+    // Check authorization: User must own the field or be admin (read-only oversight)
     if (
       req.user.role !== 'admin' &&
-      req.user.role !== 'advisor' &&
       field.owner._id.toString() !== req.user._id.toString()
     ) {
       return errorResponse(res, 403, 'Forbidden: You do not have permission to view this field.');
@@ -179,7 +179,7 @@ export const updateField = async (req, res, next) => {
     }
 
     // Ownership check
-    if (req.user.role !== 'admin' && field.owner.toString() !== req.user._id.toString()) {
+    if (field.owner.toString() !== req.user._id.toString()) {
       return errorResponse(res, 403, 'Forbidden: You do not have permission to modify this field.');
     }
 
@@ -229,7 +229,7 @@ export const deleteField = async (req, res, next) => {
     }
 
     // Ownership check
-    if (req.user.role !== 'admin' && field.owner.toString() !== req.user._id.toString()) {
+    if (field.owner.toString() !== req.user._id.toString()) {
       return errorResponse(res, 403, 'Forbidden: You do not have permission to delete this field.');
     }
 
@@ -258,7 +258,6 @@ export const getFieldsByFarm = async (req, res, next) => {
 
     if (
       req.user.role !== 'admin' &&
-      req.user.role !== 'advisor' &&
       farm.owner.toString() !== req.user._id.toString()
     ) {
       return errorResponse(res, 403, 'Forbidden: You do not have permission to view fields of this farm.');
@@ -276,6 +275,54 @@ export const getFieldsByFarm = async (req, res, next) => {
       totalAreaHectares: Number(totalArea.toFixed(2)),
       fields,
     });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * @desc    Export fields as CSV (FR-09, AC-06)
+ * @route   GET /api/v1/fields/export/csv
+ * @access  Private (Farmer / Admin)
+ */
+export const exportFieldsCSV = async (req, res, next) => {
+  try {
+    const query = req.user.role === 'admin' ? {} : { owner: req.user._id };
+
+    const fields = await Field.find(query)
+      .populate('farm', 'name')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const headers = [
+      'Field_ID',
+      'Farm_Name',
+      'Field_Name',
+      'Area_Ha',
+      'Main_Crop',
+      'Soil_Type',
+      'Status',
+      'Irrigation_Type',
+      'Created_At',
+    ];
+
+    const rows = fields.map((field) => [
+      field._id,
+      field.farm ? field.farm.name : 'N/A',
+      field.name,
+      field.area,
+      field.mainCrop,
+      field.soilType,
+      field.status,
+      field.irrigationType,
+      field.createdAt ? new Date(field.createdAt).toISOString() : '',
+    ]);
+
+    const csvContent = buildCsv(headers, rows);
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="agrove_fields_export.csv"');
+    res.status(200).send(csvContent);
   } catch (err) {
     next(err);
   }

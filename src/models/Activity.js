@@ -91,6 +91,8 @@ const ActivitySchema = new mongoose.Schema(
 ActivitySchema.index({ fieldId: 1, date: -1 });
 ActivitySchema.index({ userId: 1, date: -1 });
 ActivitySchema.index({ userId: 1, activityType: 1, date: -1 });
+ActivitySchema.index({ userId: 1, fieldId: 1, date: -1 });
+ActivitySchema.index({ userId: 1, fieldId: 1, activityType: 1, date: -1 });
 
 const Activity = mongoose.model('Activity', ActivitySchema);
 export default Activity;

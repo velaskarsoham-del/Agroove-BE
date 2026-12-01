@@ -29,3 +29,19 @@ export const authLimiter = rateLimit({
   },
 });
 
+/**
+ * Weather Endpoint Rate Limiter (30 requests/min per authenticated user)
+ */
+export const weatherLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => req.user?._id?.toString() || 'anonymous',
+  message: {
+    success: false,
+    code: 'RATE_LIMITED',
+    message: 'Too many weather requests. Please wait a minute before retrying.',
+  },
+});
+

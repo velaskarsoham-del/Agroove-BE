@@ -78,10 +78,9 @@ export const getFarmById = async (req, res, next) => {
       return errorResponse(res, 404, 'Farm not found.');
     }
 
-    // Authorization check: User must own the farm or be admin/advisor
+    // Authorization check: User must own the farm or be admin (read-only oversight)
     if (
       req.user.role !== 'admin' &&
-      req.user.role !== 'advisor' &&
       farm.owner._id.toString() !== req.user._id.toString()
     ) {
       return errorResponse(res, 403, 'Forbidden: You do not have permission to view this farm.');
@@ -126,14 +125,39 @@ export const updateFarm = async (req, res, next) => {
       return errorResponse(res, 404, 'Farm not found.');
     }
 
-    if (req.user.role !== 'admin' && farm.owner.toString() !== req.user._id.toString()) {
+    if (farm.owner.toString() !== req.user._id.toString()) {
       return errorResponse(res, 403, 'Forbidden: You do not have permission to update this farm.');
     }
 
     const { name, location, totalArea, climateZone, description, isActive } = req.body;
 
     if (name) farm.name = name;
-    if (location) farm.location = { ...farm.location.toObject(), ...location };
+    if (location && typeof location === 'object') {
+      const currentLoc = farm.location ? farm.location.toObject() : {};
+      const currentCoords = currentLoc.coordinates || {};
+      const nextCoords =
+        location.coordinates && typeof location.coordinates === 'object'
+          ? {
+              lat:
+                location.coordinates.lat !== undefined
+                  ? location.coordinates.lat
+                  : currentCoords.lat,
+              lng:
+                location.coordinates.lng !== undefined
+                  ? location.coordinates.lng
+                  : currentCoords.lng,
+            }
+          : currentCoords;
+
+      farm.location = {
+        ...currentLoc,
+        ...(location.address !== undefined ? { address: location.address } : {}),
+        ...(location.city !== undefined ? { city: location.city } : {}),
+        ...(location.state !== undefined ? { state: location.state } : {}),
+        ...(location.country !== undefined ? { country: location.country } : {}),
+        coordinates: nextCoords,
+      };
+    }
     if (totalArea !== undefined) farm.totalArea = totalArea;
     if (climateZone) farm.climateZone = climateZone;
     if (description !== undefined) farm.description = description;
@@ -160,7 +184,7 @@ export const deleteFarm = async (req, res, next) => {
       return errorResponse(res, 404, 'Farm not found.');
     }
 
-    if (req.user.role !== 'admin' && farm.owner.toString() !== req.user._id.toString()) {
+    if (farm.owner.toString() !== req.user._id.toString()) {
       return errorResponse(res, 403, 'Forbidden: You do not have permission to delete this farm.');
     }
 

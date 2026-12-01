@@ -4,13 +4,13 @@ import { signToken } from '../utils/jwt.js';
 import { successResponse, errorResponse } from '../utils/apiResponse.js';
 
 /**
- * @desc    Register a new user (Farmer, Advisor, or Admin)
+ * @desc    Register a new farmer account (self-registration always creates farmer)
  * @route   POST /api/v1/auth/signup
  * @access  Public
  */
 export const signup = async (req, res, next) => {
   try {
-    const { name, email, password, role, phone, preferences } = req.body;
+    const { name, email, password, phone, preferences } = req.body;
 
     // Check if user already exists
     const existingUser = await User.findOne({ email });
@@ -18,8 +18,18 @@ export const signup = async (req, res, next) => {
       return errorResponse(res, 409, 'An account with this email address already exists.');
     }
 
-    // Default to 'farmer' if role is not supplied or if self-registering
-    const userRole = role && ['farmer', 'advisor'].includes(role) ? role : 'farmer';
+    // Only farmers may self-register; any role in request body is ignored
+    const userRole = 'farmer';
+
+    const sanitizedPreferences = {
+      language:
+        typeof preferences?.language === 'string' && preferences.language.trim()
+          ? preferences.language.trim()
+          : 'en',
+      unitSystem: ['metric', 'imperial'].includes(preferences?.unitSystem)
+        ? preferences.unitSystem
+        : 'metric',
+    };
 
     const user = await User.create({
       name,
@@ -27,7 +37,7 @@ export const signup = async (req, res, next) => {
       password,
       role: userRole,
       phone: phone || '',
-      preferences: preferences || { language: 'en', unitSystem: 'metric' },
+      preferences: sanitizedPreferences,
       lastLogin: new Date(),
     });
 
@@ -149,8 +159,13 @@ export const updateProfile = async (req, res, next) => {
 
     if (name) user.name = name;
     if (phone !== undefined) user.phone = phone;
-    if (preferences) {
-      user.preferences = { ...user.preferences, ...preferences };
+    if (preferences && typeof preferences === 'object') {
+      if (typeof preferences.language === 'string' && preferences.language.trim()) {
+        user.preferences.language = preferences.language.trim();
+      }
+      if (['metric', 'imperial'].includes(preferences.unitSystem)) {
+        user.preferences.unitSystem = preferences.unitSystem;
+      }
     }
 
     const updatedUser = await user.save();

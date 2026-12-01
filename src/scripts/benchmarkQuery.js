@@ -3,6 +3,7 @@ import { env } from '../config/env.js';
 import User from '../models/User.js';
 import Farm from '../models/Farm.js';
 import Field from '../models/Field.js';
+import Activity from '../models/Activity.js';
 
 /**
  * NFR-02 Scalability & Query Performance Verification
@@ -84,6 +85,24 @@ const runBenchmark = async () => {
     console.log(`  Index Used           : ${fieldSortExplain.queryPlanner.winningPlan.inputStage?.indexName || 'N/A'}`);
     console.log(`  Execution Time       : ${sortStats.executionTimeMillis} ms`);
     console.log(`  Scalability Status   : ${sortStage === 'IXSCAN' ? '✅ OPTIMAL (O(log N))' : '⚠️ UNINDEXED'}`);
+
+    // Query D: Activity Timeline Compound Query (FR-07)
+    const timelineExplain = await Activity.find({
+      userId: new mongoose.Types.ObjectId(),
+      fieldId: new mongoose.Types.ObjectId(),
+      date: { $gte: new Date('2025-11-01'), $lte: new Date('2026-03-31') },
+    })
+      .sort({ date: -1 })
+      .limit(20)
+      .explain('executionStats');
+    const timelineStage = timelineExplain.queryPlanner.winningPlan.inputStage?.stage || timelineExplain.queryPlanner.winningPlan.stage;
+    const timelineStats = timelineExplain.executionStats;
+
+    console.log('\n[Query D] Activity Timeline: find({ userId, fieldId, date }).sort({ date: -1 }).limit(20)');
+    console.log(`  Winning Plan Stage   : ${timelineStage}`);
+    console.log(`  Index Used           : ${timelineExplain.queryPlanner.winningPlan.inputStage?.indexName || 'N/A'}`);
+    console.log(`  Execution Time       : ${timelineStats.executionTimeMillis} ms`);
+    console.log(`  Scalability Status   : ${timelineStage === 'IXSCAN' ? '✅ OPTIMAL (O(log N))' : '⚠️ UNINDEXED'}`);
 
     console.log('\n================================================================');
     console.log('🎯 NFR-02 VERIFICATION SUMMARY:');

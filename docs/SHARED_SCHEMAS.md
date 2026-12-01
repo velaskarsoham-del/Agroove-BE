@@ -166,4 +166,10 @@ Represents an individual agricultural plot / parcel of land within a Farm.
 | `fields` | `{ farm: 1, mainCrop: 1 }` | Compound | Crop aggregation and advisory filtering (Role 2) |
 | `fields` | `{ owner: 1, soilType: 1 }` | Compound | Soil type grouping for analytics (Role 3) |
 | `fields` | `{ name: "text", mainCrop: "text" }` | Text Index | High-speed full-text search across farm plots |
+| `activities` | `{ userId: 1, date: -1 }` | Compound B-Tree | Farmer activity listing & timeline sort |
+| `activities` | `{ userId: 1, fieldId: 1, date: -1 }` | Compound B-Tree | Timeline filtered by field + date range (FR-07) |
+| `activities` | `{ userId: 1, fieldId: 1, activityType: 1, date: -1 }` | Compound B-Tree | Timeline filtered by field + type + date range |
+| `advisories` | `{ cropTypes: 1, isPublished: 1 }` | Multikey Compound | Contextual crop advisory matching (lowercase normalized) |
+| `advisories` | `{ soilTypes: 1, isPublished: 1 }` | Multikey Compound | Contextual soil advisory matching (lowercase normalized) |
+| `advisories` | `{ isPublished: 1, updatedAt: -1 }` | Compound B-Tree | Admin advisory portal filtering & sorting (FR-05) |
 

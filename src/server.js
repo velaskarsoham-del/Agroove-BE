@@ -37,7 +37,7 @@ process.on('uncaughtException', (err) => {
 const startServer = async () => {
   try {
     await connectDB();
-    if (env.NODE_ENV !== 'test') {
+    if (env.NODE_ENV !== 'test' && env.NODE_ENV !== 'production') {
       await autoSeedIfEmpty();
     }
     server = app.listen(env.PORT, () => {
