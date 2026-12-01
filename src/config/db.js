@@ -1,3 +1,6 @@
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import mongoose from 'mongoose';
 import { env } from './env.js';
 
@@ -10,9 +13,10 @@ export const connectDB = async () => {
     return mongoose.connection;
   }
 
+  const isAtlas = env.MONGO_URI.startsWith('mongodb+srv://');
   const options = {
     autoIndex: true, // Build indexes automatically in dev/testing
-    serverSelectionTimeoutMS: 2500,
+    serverSelectionTimeoutMS: isAtlas ? 5000 : 2500,
     socketTimeoutMS: 45000,
   };
 
@@ -29,9 +33,15 @@ export const connectDB = async () => {
 
     console.log('[Database] Initializing fallback in-memory MongoDB server for development...');
     const { MongoMemoryServer } = await import('mongodb-memory-server');
+    const cachedDir = path.join(os.homedir(), '.cache', 'mongodb-binaries');
+    const cachedBinary = path.join(cachedDir, 'mongod-x64-win32-7.0.24.exe');
+    const binaryOptions = fs.existsSync(cachedBinary)
+      ? { downloadDir: cachedDir, version: '7.0.24', checkMD5: false }
+      : { checkMD5: false };
+
     mongodInstance = await MongoMemoryServer.create({
       instance: { launchTimeout: 60000 },
-      binary: { checkMD5: false },
+      binary: binaryOptions,
     });
     const fallbackUri = mongodInstance.getUri();
     const conn = await mongoose.connect(fallbackUri, { autoIndex: true });
