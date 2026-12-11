@@ -36,7 +36,7 @@ export const getWeatherForecast = async ({
   lat,
   lng,
   locationName = 'Farm',
-  timeoutMs = 4000,
+  timeoutMs = 10000,
 }) => {
   const ttlMs = env.WEATHER_CACHE_TTL_MS || 30 * 60 * 1000;
   const key = buildCacheKey(lat, lng);
