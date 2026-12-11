@@ -77,6 +77,15 @@ export const getWeatherForecast = async ({
     });
 
     if (!response.ok) {
+      const errorBody = await response.text();
+      console.error(
+           'OPEN-METEO HTTP ERROR:',
+           response.status,
+           response.statusText,
+           errorBody
+      );
+
+      
       throw new WeatherUnavailableError('Upstream weather provider error.');
     }
     raw = await response.json();
