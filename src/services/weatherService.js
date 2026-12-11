@@ -81,6 +81,9 @@ export const getWeatherForecast = async ({
     }
     raw = await response.json();
   } catch (err) {
+    console.error('WEATHER DEBUG ERROR:', err);
+
+
     if (err instanceof WeatherUnavailableError) {
       throw err;
     }
